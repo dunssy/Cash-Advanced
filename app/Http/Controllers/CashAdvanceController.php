@@ -882,7 +882,7 @@ class CashAdvanceController extends Controller
         );
 
         return redirect()->route('cash-advances.index')
-            ->with('success', "Cash Advance {$cashAdvance->ca_number} berhasil dihapus dari tampilan (tersimpan di arsip Soft Delete backend).");
+            ->with('success', "Cash Advance {$cashAdvance->ca_number} berhasil dihapus.");
     }
 
     /**

@@ -32,6 +32,7 @@
 <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.3/dist/cdn.min.js"></script>
 
 <!-- Custom Application Stylesheet (PT Technodrives Design Tokens & AdminLTE Theme) -->
+@notifyCss
 <link rel="stylesheet" href="{{ asset('assets/css/app-custom.css') }}">
 @once('app-loader-css')
 <link rel="stylesheet" href="{{ asset('assets/css/loader.css') }}">

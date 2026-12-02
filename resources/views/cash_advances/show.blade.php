@@ -50,8 +50,8 @@
                 </button>
             @endif
             <a href="{{ route('reports.rincian-ca', ['ca_id' => $cashAdvance->id, 'export' => 'docx']) }}" class="btn-secondary btn-sm py-1.5 px-3.5 text-xs inline-flex items-center gap-1.5 font-head font-semibold shadow-xs rounded-full transition active:scale-95" title="Cetak Laporan Word (.docx)">
-                <i data-lucide="file-text" class="w-3.5 h-3.5 text-[#FF3C00]"></i>
-                <span>Cetak Word (.docx)</span>
+                <i data-lucide="printer" class="w-3.5 h-3.5 text-[#FF3C00]"></i>
+                <span>Cetak RAB</span>
             </a>
         </div>
     </div>

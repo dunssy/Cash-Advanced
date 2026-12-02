@@ -812,3 +812,8 @@ thead.table-technodrives-head th {
     background-color: rgba(0, 0, 0, 0.2);
 }
 
+/* Pastikan Laravel Notify selalu tampil di atas navbar, sidebar, dan modal */
+.notify > .fixed.inset-0 {
+    z-index: 1090 !important;
+}
+

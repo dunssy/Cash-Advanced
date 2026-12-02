@@ -20,7 +20,7 @@ class ReminderService
         foreach ($activeCAs as $ca) {
             $user = $ca->user;
             $manager = $user?->manager;
-
+            
             // Auto-check Overdue / Auto-transition to NEED_SETTLEMENT if 2 months expired
             if ($ca->due_date && Carbon::now()->greaterThan($ca->due_date)) {
                 if ($ca->current_balance > 0) {

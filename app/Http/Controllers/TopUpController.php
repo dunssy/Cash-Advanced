@@ -487,6 +487,6 @@ class TopUpController extends Controller
         );
 
         return redirect()->route('cash-advances.show', $topUp->cash_advance_id)
-            ->with('success', 'Pengajuan Top-Up berhasil dihapus dari tampilan (data tetap tersimpan di arsip Soft Delete backend).');
+            ->with('success', 'Pengajuan Top-Up berhasil dihapus.');
     }
 }

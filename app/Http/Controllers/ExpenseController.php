@@ -566,6 +566,6 @@ class ExpenseController extends Controller
         );
 
         return redirect()->route('cash-advances.show', $expense->cash_advance_id)
-            ->with('success', 'Transaksi pengeluaran berhasil dihapus dari tampilan (arsip data tetap tersimpan di backend dan saldo telah disesuaikan).');
+            ->with('success', 'Transaksi pengeluaran berhasil dihapus dan saldo telah disesuaikan.');
     }
 }

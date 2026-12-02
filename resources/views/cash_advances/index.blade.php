@@ -82,8 +82,8 @@
                     </a>
                 @endif
                 <a href="{{ route('cash-advances.index', array_merge(request()->query(), ['export' => 'docx'])) }}" class="btn-secondary py-2 px-4 text-xs inline-flex items-center gap-1.5 rounded-full shadow-2xs" title="Cetak Laporan Word (.docx)">
-                    <i data-lucide="file-text" class="w-3.5 h-3.5 text-[#FF3C00]"></i>
-                    <span>Cetak Word (.docx)</span>
+                    <i data-lucide="printer" class="w-3.5 h-3.5 text-[#FF3C00]"></i>
+                    <span>Laporan CA</span>
                 </a>
                 @if(auth()->user()->isFinance() || auth()->user()->isDirektur() || auth()->user()->isSuperAdmin())
                     <a href="{{ route('soft-deletes.index') }}" class="btn-secondary py-2 px-4 text-xs inline-flex items-center gap-1.5 rounded-full shadow-2xs" title="Arsip Data Terhapus">

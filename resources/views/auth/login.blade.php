@@ -19,6 +19,10 @@
     <script src="{{ asset('assets/js/login-config.js') }}"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
     <link rel="stylesheet" href="{{ asset('assets/css/login.css') }}">
+    @notifyCss
+    <style>
+        .notify > .fixed.inset-0 { z-index: 1090 !important; }
+    </style>
     <!-- Dedicated Load Loader Stylesheet -->
     @once('app-loader-css')
     <link rel="stylesheet" href="{{ asset('assets/css/loader.css') }}">
@@ -48,17 +52,7 @@
                 </div>
             </div>
 
-            @if(session('info'))
-                <div class="mb-4 bg-orange-50 border-l-4 border-brand p-3 rounded-xl text-xs text-orange-950 leading-relaxed">
-                    {{ session('info') }}
-                </div>
-            @endif
-
-            @if($errors->any())
-                <div class="mb-4 bg-rose-50 border-l-4 border-brand p-3 rounded-xl text-xs text-rose-900 leading-relaxed">
-                    {{ $errors->first() }}
-                </div>
-            @endif
+            @include('layouts.partials.alerts')
 
             <form id="login-form" action="{{ route('login') }}" method="POST" class="space-y-4">
                 @csrf
@@ -115,6 +109,7 @@
         </div>
     </div>
 
+    @notifyJs
     <script src="{{ asset('assets/js/login.js') }}"></script>
     <!-- Dedicated Load Loader Script -->
     @include('components.loader', ['showOnLoad' => false, 'isJustLoggedIn' => false])
