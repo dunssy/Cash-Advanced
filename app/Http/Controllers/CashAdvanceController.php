@@ -7,13 +7,18 @@ use App\Models\CashAdvance;
 use App\Models\SystemNotification;
 use App\Models\SystemSetting;
 use App\Models\User;
+use App\Services\WordReportService;
 use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Class CashAdvanceController
@@ -45,9 +50,9 @@ class CashAdvanceController extends Controller
      * - Finance, Direktur, Super Admin: Memiliki visibilitas penuh atas seluruh CA di perusahaan.
      *
      * @param  \Illuminate\Http\Request  $request Objek HTTP Request yang memuat parameter filter dan pencarian.
-     * @return \Illuminate\View\View
+     * @return \Illuminate\View\View|\Symfony\Component\HttpFoundation\StreamedResponse
      */
-    public function index(Request $request): View
+    public function index(Request $request): View|StreamedResponse
     {
         $user = Auth::user();
 
@@ -85,7 +90,12 @@ class CashAdvanceController extends Controller
             }
         }
 
-        // 4. Filter pencarian teks bebas (Nomor CA, Nama Proyek, Kode Proyek, Nama Pemohon)
+        // 4. Filter berdasarkan kategori pengajuan CA (khususnya agar Atasan dapat memilih per kategori)
+        if ($request->filled('category')) {
+            $query->where('category', $request->category);
+        }
+
+        // 5. Filter pencarian teks bebas (Nomor CA, Nama Proyek, Kode Proyek, Nama Pemohon)
         if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function ($q) use ($search) {
@@ -98,10 +108,26 @@ class CashAdvanceController extends Controller
             });
         }
 
-        // 5. Terapkan paginasi 5 data per halaman dengan mempertahankan query string URL
+        // 6. Jika diminta cetak dokumen Word (.docx), ekspor seluruh hasil filter tanpa paginasi
+        if ($request->input('export') === 'docx') {
+            $allMatching = $query->get();
+            $wordService = app(WordReportService::class);
+            $phpWord = $wordService->buildDaftarCA(
+                $allMatching,
+                $user,
+                $request->input('status'),
+                $request->input('search'),
+                $request->input('category')
+            );
+            $prefix = $user->isKaryawan() ? 'Cash_Advance_Saya_' : 'Daftar_Cash_Advance_';
+
+            return $wordService->streamDownload($phpWord, $prefix . date('Ymd_His') . '.docx');
+        }
+
+        // 7. Terapkan paginasi 5 data per halaman dengan mempertahankan query string URL
         $cashAdvances = $query->paginate(5)->withQueryString();
 
-        // 6. Tampilkan ke antarmuka indeks Cash Advance
+        // 8. Tampilkan ke antarmuka indeks Cash Advance
         return view('cash_advances.index', compact('cashAdvances'));
     }
 
@@ -174,15 +200,50 @@ class CashAdvanceController extends Controller
 
         // 3. Validasi formulir pengajuan
         $validated = $request->validate([
-            'project_name' => ['required', 'string', 'max:255'],
+            'category' => ['required', 'string', Rule::in(array_keys(CashAdvance::CATEGORIES))],
+            'project_name' => ['required_without:attachment', 'nullable', 'string', 'max:255'],
             'purpose' => ['required', 'string'],
             'requested_amount' => ['required', 'numeric', 'min:10000'],
+            'attachment' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,doc,docx', 'max:10240'],
         ], [
-            'project_name.required' => 'Nama proyek wajib diisi.',
+            'category.required' => 'Kategori pengajuan CA wajib dipilih.',
+            'category.in' => 'Kategori pengajuan CA tidak valid.',
+            'project_name.required_without' => 'Nama proyek wajib diisi (atau pilih file lampiran agar terisi otomatis).',
             'purpose.required' => 'Tujuan proyek wajib diisi.',
             'requested_amount.required' => 'Nominal pengajuan wajib diisi.',
             'requested_amount.min' => 'Nominal pengajuan minimal Rp 10.000.',
+            'attachment.mimes' => 'Format lampiran harus berupa PDF, JPG, PNG, DOC, atau DOCX.',
+            'attachment.max' => 'Ukuran file lampiran maksimal 10 MB.',
         ]);
+
+        // Pastikan isi CKEditor tidak hanya tag HTML kosong
+        $plainPurpose = trim(strip_tags(html_entity_decode($validated['purpose'], ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+        $hasEmbeddedImage = (bool) preg_match('/<img\b/i', $validated['purpose']);
+        if ($plainPurpose === '' && !$hasEmbeddedImage) {
+            return back()
+                ->withErrors(['purpose' => 'Tujuan proyek wajib diisi.'])
+                ->withInput();
+        }
+
+        $projectName = trim((string) ($validated['project_name'] ?? ''));
+        $attachmentPath = null;
+        $attachmentOriginalName = null;
+
+        if ($request->hasFile('attachment')) {
+            $file = $request->file('attachment');
+            $ext = strtolower($file->getClientOriginalExtension());
+            $rawBaseName = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME);
+
+            if ($projectName === '') {
+                $projectName = $rawBaseName !== '' ? $rawBaseName : 'Lampiran_CA';
+            }
+
+            // Nama file tersimpan & nama tampilan mengikuti Nama Proyek
+            $safeSlug = Str::slug($projectName) ?: 'lampiran-ca';
+            $storedFilename = $safeSlug . '-' . uniqid() . '.' . $ext;
+            $attachmentPath = $file->storeAs('ca_attachments', $storedFilename, 'public');
+            $attachmentOriginalName = $projectName . '.' . $ext;
+        }
 
         // 4. Penomoran Dokumen & Kode Proyek Otomatis: CA-YYYYMM-XXXX & PRJ-YYYYMM-XXXX
         $countThisMonth = CashAdvance::withTrashed()
@@ -200,9 +261,12 @@ class CashAdvanceController extends Controller
         $ca = CashAdvance::create([
             'ca_number' => $caNumber,
             'user_id' => $user->id,
-            'project_name' => $validated['project_name'],
+            'project_name' => $projectName,
             'project_code' => $projectCode,
+            'category' => $validated['category'],
             'purpose' => $validated['purpose'],
+            'attachment_path' => $attachmentPath,
+            'attachment_original_name' => $attachmentOriginalName,
             'requested_amount' => $validated['requested_amount'],
             'status' => 'PENDING_APPROVAL',
         ]);
@@ -241,6 +305,32 @@ class CashAdvanceController extends Controller
 
         return redirect()->route('cash-advances.show', $ca)
             ->with('success', "Cash Advance {$ca->ca_number} berhasil diajukan dan sedang menunggu persetujuan.");
+    }
+
+    /**
+     * Menangani unggahan gambar langsung dari CKEditor 5 pada form pengajuan Cash Advance.
+     */
+    public function uploadEditorImage(Request $request): JsonResponse
+    {
+        $user = Auth::user();
+        if ($user->isSuperAdmin()) {
+            return response()->json(['error' => ['message' => 'Akses ditolak.']], 403);
+        }
+
+        $validated = $request->validate([
+            'upload' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+        ], [
+            'upload.required' => 'File gambar tidak ditemukan.',
+            'upload.image' => 'File yang diunggah melalui editor harus berupa gambar.',
+            'upload.mimes' => 'Format gambar editor hanya mendukung JPG, PNG, atau WEBP.',
+            'upload.max' => 'Ukuran gambar maksimal 5 MB.',
+        ]);
+
+        $path = $validated['upload']->store('ca_editor_images', 'public');
+
+        return response()->json([
+            'url' => asset('storage/' . $path),
+        ]);
     }
 
     /**

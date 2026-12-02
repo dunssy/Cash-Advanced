@@ -12,10 +12,10 @@
             <i class="bi bi-file-earmark-spreadsheet"></i>
             <span>Ekspor Excel</span>
         </a>
-        <button onclick="window.print()" class="btn-dark text-xs py-2 px-3.5 shadow-xs justify-center w-full sm:w-auto">
-            <i class="bi bi-printer"></i>
-            <span>Cetak Dokumen</span>
-        </button>
+        <a href="{{ route('reports.rekap-karyawan', ['export' => 'docx']) }}" class="btn-dark text-xs py-2 px-3.5 shadow-xs justify-center w-full sm:w-auto">
+            <i class="bi bi-file-earmark-word"></i>
+            <span>Cetak Word (.docx)</span>
+        </a>
     </div>
 
     <!-- Paper Card -->

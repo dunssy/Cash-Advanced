@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\CashAdvance;
 use App\Models\Expense;
 use App\Models\User;
+use App\Services\WordReportService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -34,6 +35,10 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class ReportController extends Controller
 {
+    public function __construct(
+        private readonly WordReportService $wordReportService
+    ) {}
+
     /**
      * Menampilkan Laporan Rincian per Dokumen Cash Advance.
      *
@@ -93,9 +98,15 @@ class ReportController extends Controller
             }
         }
 
-        // 4. Tangani ekspor data ke format CSV
+        // 4. Tangani ekspor data ke format CSV atau Cetak Word (.docx)
         if ($request->input('export') === 'csv' && $selectedCA) {
             return $this->exportRincianCsv($selectedCA);
+        }
+
+        if ($request->input('export') === 'docx' && $selectedCA) {
+            $phpWord = $this->wordReportService->buildRincianCA($selectedCA, $user);
+
+            return $this->wordReportService->streamDownload($phpWord, "Rincian_{$selectedCA->ca_number}.docx");
         }
 
         // 5. Cek apakah tampilan dialihkan ke mode cetak kertas/PDF
@@ -173,9 +184,26 @@ class ReportController extends Controller
         // 7. Hitung total dana sisa yang dikembalikan ke rekening perusahaan (Refund)
         $totalRefund = $cas->sum('settlement_refund_amount');
 
-        // 8. Tangani ekspor CSV jika diminta
+        // 8. Tangani ekspor CSV atau Cetak Word (.docx) jika diminta
         if ($request->input('export') === 'csv') {
             return $this->exportRekapBulananCsv($month, $year, $cas, $totalCAInitial, $totalTopup, $categories, $totalValidExpense, $totalRefund);
+        }
+
+        if ($request->input('export') === 'docx') {
+            $phpWord = $this->wordReportService->buildRekapBulanan(
+                $month,
+                $year,
+                $cas,
+                (float) $totalCAInitial,
+                (float) $totalTopup,
+                (float) $totalDana,
+                $categories,
+                (float) $totalValidExpense,
+                (float) $totalRefund,
+                $user
+            );
+
+            return $this->wordReportService->streamDownload($phpWord, "Rekap_Bulanan_{$year}_{$month}.docx");
         }
 
         $isPrint = $request->boolean('print');
@@ -221,9 +249,15 @@ class ReportController extends Controller
             ->orderBy('due_date')
             ->get();
 
-        // 3. Tangani ekspor berkas format CSV jika diminta
+        // 3. Tangani ekspor berkas format CSV atau Cetak Word (.docx) jika diminta
         if ($request->input('export') === 'csv') {
             return $this->exportOutstandingCsv($outstandingCAs);
+        }
+
+        if ($request->input('export') === 'docx') {
+            $phpWord = $this->wordReportService->buildOutstandingCA($outstandingCAs, $user);
+
+            return $this->wordReportService->streamDownload($phpWord, 'CA_Menggantung_' . date('Ymd') . '.docx');
         }
 
         $isPrint = $request->boolean('print');
@@ -294,9 +328,15 @@ class ReportController extends Controller
                 ];
             });
 
-        // 3. Tangani ekspor CSV jika diminta
+        // 3. Tangani ekspor CSV atau Cetak Word (.docx) jika diminta
         if ($request->input('export') === 'csv') {
             return $this->exportKaryawanCsv($employees);
+        }
+
+        if ($request->input('export') === 'docx') {
+            $phpWord = $this->wordReportService->buildRekapKaryawan($employees, $user);
+
+            return $this->wordReportService->streamDownload($phpWord, 'Rekap_Karyawan_' . date('Ymd') . '.docx');
         }
 
         $isPrint = $request->boolean('print');

@@ -49,9 +49,9 @@
                     <span>Hapus CA</span>
                 </button>
             @endif
-            <a href="{{ route('reports.rincian-ca', ['ca_id' => $cashAdvance->id]) }}" class="btn-secondary btn-sm py-1.5 px-3.5 text-xs inline-flex items-center gap-1.5 font-head font-semibold shadow-xs rounded-full transition active:scale-95">
-                <i data-lucide="printer" class="w-3.5 h-3.5 text-slate-500"></i>
-                <span>Cetak Laporan</span>
+            <a href="{{ route('reports.rincian-ca', ['ca_id' => $cashAdvance->id, 'export' => 'docx']) }}" class="btn-secondary btn-sm py-1.5 px-3.5 text-xs inline-flex items-center gap-1.5 font-head font-semibold shadow-xs rounded-full transition active:scale-95" title="Cetak Laporan Word (.docx)">
+                <i data-lucide="file-text" class="w-3.5 h-3.5 text-[#FF3C00]"></i>
+                <span>Cetak Word (.docx)</span>
             </a>
         </div>
     </div>
@@ -86,6 +86,13 @@
                             @if($cashAdvance->status === 'CLOSED') Selesai @endif
                         </span>
 
+                        @if($cashAdvance->category)
+                            <span class="badge-retail font-semibold text-xs inline-flex items-center gap-1.5 {{ $cashAdvance->category_badge_classes }}">
+                                <span class="w-2 h-2 rounded-full {{ $cashAdvance->category_dot_class }}"></span>
+                                <span>{{ $cashAdvance->category_label }}</span>
+                            </span>
+                        @endif
+
                         @if($cashAdvance->is_unlocked)
                             <span class="badge-retail bg-orange-50 text-[#FF3C00] border border-[#FF3C00]/40 font-bold">
                                 <i data-lucide="unlock" class="w-3.5 h-3.5 text-[#FF3C00]"></i>
@@ -102,9 +109,20 @@
                             Kode Proyek: {{ $cashAdvance->project_code }}
                         </span>
                     @endif
-                    <p class="text-xs sm:text-sm text-slate-600 leading-relaxed pt-1">
-                        {{ $cashAdvance->purpose }}
-                    </p>
+                    <div class="text-xs sm:text-sm text-slate-600 leading-relaxed pt-1 space-y-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_table]:w-full [&_table]:border-collapse [&_th]:border [&_th]:border-slate-300 [&_th]:px-2 [&_th]:py-1 [&_th]:bg-slate-50 [&_td]:border [&_td]:border-slate-200 [&_td]:px-2 [&_td]:py-1 [&_img]:max-w-full [&_img]:rounded-xl [&_img]:my-2">
+                        {!! $cashAdvance->purpose_sanitized !!}
+                    </div>
+
+                    @if($cashAdvance->attachment_url)
+                        <div class="pt-2">
+                            <a href="{{ $cashAdvance->attachment_url }}" target="_blank" rel="noopener noreferrer"
+                                class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-head font-semibold text-[#050A1E] transition">
+                                <i data-lucide="paperclip" class="w-3.5 h-3.5 text-[#FF3C00]"></i>
+                                <span>{{ $cashAdvance->attachment_original_name ?: 'Lampiran Dokumen CA' }}</span>
+                                <i data-lucide="external-link" class="w-3.5 h-3.5 text-slate-400"></i>
+                            </a>
+                        </div>
+                    @endif
 
                     <!-- User metadata -->
                     <div class="pt-3 flex flex-wrap items-center gap-4 text-xs text-slate-500 border-t border-slate-100 font-mono">

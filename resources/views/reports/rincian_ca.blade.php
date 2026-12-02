@@ -43,10 +43,10 @@
                         <i class="bi bi-file-earmark-spreadsheet"></i>
                         <span>Ekspor Excel</span>
                     </a>
-                    <button onclick="window.print()" class="btn-dark text-xs py-2 px-3.5 shadow-xs justify-center">
-                        <i class="bi bi-printer"></i>
-                        <span>Cetak Dokumen</span>
-                    </button>
+                    <a href="{{ route('reports.rincian-ca', ['ca_id' => $selectedCA->id, 'export' => 'docx']) }}" class="btn-dark text-xs py-2 px-3.5 shadow-xs justify-center">
+                        <i class="bi bi-file-earmark-word"></i>
+                        <span>Cetak Word (.docx)</span>
+                    </a>
                 </div>
             @endif
         </div>
@@ -150,7 +150,7 @@
             </div>
 
             <!-- Mobile Expenses Card View -->
-            <div class="md:hidden print:hidden border border-slate-200 rounded-[15px] overflow-hidden mb-6 divide-y divide-slate-100">
+            <div class="md:hidden print:hidden border border-slate-200 rounded-[15px] overflow-hidden divide-y divide-slate-100">
                 @forelse($selectedCA->expenses as $idx => $exp)
                     <div class="p-3.5 space-y-2 {{ $exp->verification_status === 'VOID' ? 'line-through opacity-45 bg-slate-50' : 'bg-white' }}">
                         <div class="flex items-center justify-between gap-2">
@@ -198,7 +198,7 @@
             </div>
 
             <!-- Detailed Expenses Table (Desktop & Print) -->
-            <div class="hidden md:block print:block border border-slate-200 rounded-[15px] overflow-hidden mb-6">
+            <div class="hidden md:block print:block border border-slate-200 rounded-[15px] overflow-hidden">
                 <div class="overflow-x-auto">
                 <table class="w-full text-left text-xs min-w-[700px] table-technodrives">
                     <thead>
@@ -267,25 +267,6 @@
                         </tr>
                     </tfoot>
                 </table>
-                </div>
-            </div>
-
-            <!-- Signatures / Approval Block (Printable) -->
-            <div class="grid grid-cols-1 sm:grid-cols-3 print:grid-cols-3 gap-6 pt-6 border-t-2 border-slate-200 text-center text-xs">
-                <div>
-                    <span class="text-slate-500 block mb-8 sm:mb-12">Dibuat Oleh (Pemohon),</span>
-                    <span class="font-bold text-slate-900 block border-b border-slate-400 pb-1 max-w-[180px] mx-auto">{{ $selectedCA->user->name }}</span>
-                    <span class="text-xs text-slate-400 mt-0.5 block">Field Engineer</span>
-                </div>
-                <div>
-                    <span class="text-slate-500 block mb-8 sm:mb-12">Disetujui Oleh,</span>
-                    <span class="font-bold text-slate-900 block border-b border-slate-400 pb-1 max-w-[180px] mx-auto">{{ $selectedCA->approver?->name ?: '(...........................)' }}</span>
-                    <span class="text-xs text-slate-400 mt-0.5 block">Atasan Langsung</span>
-                </div>
-                <div>
-                    <span class="text-slate-500 block mb-8 sm:mb-12">Diverifikasi & Tutup (Finance),</span>
-                    <span class="font-bold text-slate-900 block border-b border-slate-400 pb-1 max-w-[180px] mx-auto">{{ $selectedCA->closer?->name ?: '(...........................)' }}</span>
-                    <span class="text-xs text-slate-400 mt-0.5 block">Finance & Accounting</span>
                 </div>
             </div>
         </div>

@@ -37,10 +37,10 @@
                 <i class="bi bi-file-earmark-spreadsheet"></i>
                 <span>Ekspor Excel</span>
             </a>
-            <button onclick="window.print()" class="btn-dark text-xs py-2 px-3.5 shadow-xs justify-center w-full sm:w-auto">
-                <i class="bi bi-printer"></i>
-                <span>Cetak Dokumen</span>
-            </button>
+            <a href="{{ route('reports.rekap-bulanan', ['month' => $month, 'year' => $year, 'export' => 'docx']) }}" class="btn-dark text-xs py-2 px-3.5 shadow-xs justify-center w-full sm:w-auto">
+                <i class="bi bi-file-earmark-word"></i>
+                <span>Cetak Word (.docx)</span>
+            </a>
         </div>
     </div>
 
@@ -262,24 +262,6 @@
                     </tbody>
                 </table>
                 </div>
-            </div>
-        </div>
-
-        <!-- Footer Signs -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-6 sm:gap-8 text-center text-xs pt-8 border-t border-retail-surface mt-8 font-sans">
-            <div>
-                <span class="text-slate-400 block text-xs uppercase font-bold">Dibuat Oleh (Finance & Pajak)</span>
-                <div class="h-16 flex items-end justify-center font-bold text-slate-900 border-b border-slate-300 pb-1">
-                    {{ auth()->user()->isFinance() ? auth()->user()->name : 'Dewi Lestari' }}
-                </div>
-                <span class="text-xs text-slate-400 block mt-1">Admin Keuangan & Perpajakan</span>
-            </div>
-            <div>
-                <span class="text-slate-400 block text-xs uppercase font-bold">Mengetahui & Menyetujui</span>
-                <div class="h-16 flex items-end justify-center font-bold text-slate-900 border-b border-slate-300 pb-1">
-                    Bambang Soedirgo
-                </div>
-                <span class="text-xs text-slate-400 block mt-1">Direktur Utama</span>
             </div>
         </div>
     </div>

@@ -11,12 +11,51 @@ class CashAdvance extends Model
 {
     use HasFactory, SoftDeletes;
 
+    public const CATEGORIES = [
+        'operasional_kantor' => 'Kebutuhan Operasional Kantor',
+        'kebutuhan_lapangan' => 'Kebutuhan Lapangan',
+        'maintenance_barang' => 'Kebutuhan Maintenance Barang',
+    ];
+
+    public const CATEGORY_STYLES = [
+        'operasional_kantor' => [
+            'color_name' => 'Hijau',
+            'badge' => 'bg-emerald-50 text-emerald-800 border-emerald-300',
+            'badge_pill' => 'bg-emerald-600 text-white border-emerald-600',
+            'dot' => 'bg-emerald-500',
+            'card_active' => 'bg-emerald-50 border-emerald-500 ring-2 ring-emerald-500/20',
+            'hex' => '15803D',
+            'desc' => 'ATK, utilitas, konsumsi rapat, & keperluan kantor',
+        ],
+        'kebutuhan_lapangan' => [
+            'color_name' => 'Merah',
+            'badge' => 'bg-rose-50 text-rose-800 border-rose-300',
+            'badge_pill' => 'bg-rose-600 text-white border-rose-600',
+            'dot' => 'bg-rose-600',
+            'card_active' => 'bg-rose-50 border-rose-500 ring-2 ring-rose-500/20',
+            'hex' => 'BE123C',
+            'desc' => 'Instalasi, komisioning, survey, & akomodasi tim site',
+        ],
+        'maintenance_barang' => [
+            'color_name' => 'Kuning',
+            'badge' => 'bg-amber-50 text-amber-900 border-amber-300',
+            'badge_pill' => 'bg-amber-400 text-[#050A1E] border-amber-400',
+            'dot' => 'bg-amber-400',
+            'card_active' => 'bg-amber-50 border-amber-500 ring-2 ring-amber-400/25',
+            'hex' => 'B45309',
+            'desc' => 'Servis unit, sparepart, kalibrasi, & perbaikan alat',
+        ],
+    ];
+
     protected $fillable = [
         'ca_number',
         'user_id',
         'project_name',
         'project_code',
+        'category',
         'purpose',
+        'attachment_path',
+        'attachment_original_name',
         'requested_amount',
         'approved_amount',
         'status',
@@ -283,6 +322,75 @@ class CashAdvance extends Model
 
         $diff = Carbon::now()->diffInDays($this->due_date, false);
         return (int) $diff;
+    }
+
+    public function getCategoryLabelAttribute(): string
+    {
+        if (!$this->category) {
+            return 'Umum';
+        }
+
+        return self::CATEGORIES[$this->category] ?? ucfirst(str_replace('_', ' ', $this->category));
+    }
+
+    public function getCategoryBadgeClassesAttribute(): string
+    {
+        return self::CATEGORY_STYLES[$this->category]['badge']
+            ?? 'bg-slate-100 text-slate-700 border-slate-200';
+    }
+
+    public function getCategoryDotClassAttribute(): string
+    {
+        return self::CATEGORY_STYLES[$this->category]['dot']
+            ?? 'bg-slate-400';
+    }
+
+    public function getCategoryHexColorAttribute(): string
+    {
+        return self::CATEGORY_STYLES[$this->category]['hex']
+            ?? '334155';
+    }
+
+    public function getAttachmentUrlAttribute(): ?string
+    {
+        if (empty($this->attachment_path)) {
+            return null;
+        }
+
+        return asset('storage/' . ltrim($this->attachment_path, '/'));
+    }
+
+    public function getPurposePlainAttribute(): string
+    {
+        $raw = (string) $this->purpose;
+        $withNewlines = preg_replace('/<\/(p|li|div|h[1-6]|tr|blockquote)>/i', "\n", $raw);
+        $withBreaks = preg_replace('/<br\s*\/?>/i', "\n", (string) $withNewlines);
+        $decoded = html_entity_decode(strip_tags((string) $withBreaks), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+        return trim((string) preg_replace("/\n{3,}/", "\n\n", $decoded));
+    }
+
+    public function getPurposeSanitizedAttribute(): string
+    {
+        $raw = trim((string) $this->purpose);
+        if ($raw === '') {
+            return '';
+        }
+
+        // Jika masih teks biasa (pengajuan lama sebelum CKEditor), ubah baris baru menjadi <br>
+        if (!str_contains($raw, '<')) {
+            return nl2br(e($raw));
+        }
+
+        $allowedTags = '<p><br><strong><b><em><i><u><s><h2><h3><h4><ul><ol><li><blockquote><a><table><thead><tbody><tr><th><td><img><figure><figcaption>';
+        $cleaned = strip_tags($raw, $allowedTags);
+
+        // Hapus atribut event handler on* dan URL berbahaya javascript:/vbscript:
+        $cleaned = (string) preg_replace('/\s+on[a-z]+\s*=\s*(["\']).*?\1/is', '', $cleaned);
+        $cleaned = (string) preg_replace('/\s+on[a-z]+\s*=\s*[^\s>]+/is', '', $cleaned);
+        $cleaned = (string) preg_replace('/(href|src)\s*=\s*(["\'])\s*(javascript|vbscript):.*?\2/is', '$1="#"', $cleaned);
+
+        return $cleaned;
     }
 
     public function getIsLowBalanceAttribute(): bool

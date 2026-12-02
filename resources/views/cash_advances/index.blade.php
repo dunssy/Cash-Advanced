@@ -42,6 +42,25 @@
             </div>
 
             <div class="w-full sm:w-56 flex-shrink-0">
+                <select name="category" onchange="this.form.submit()" class="w-full input-commerce text-xs font-head font-semibold text-slate-800 bg-white border border-slate-300 rounded-[12px] shadow-2xs">
+                    <option value="">Semua Kategori</option>
+                    @foreach(\App\Models\CashAdvance::CATEGORIES as $catKey => $catLabel)
+                        @php
+                            $catIndicator = match($catKey) {
+                                'operasional_kantor' => '🟢',
+                                'kebutuhan_lapangan' => '🔴',
+                                'maintenance_barang' => '🟡',
+                                default => '•',
+                            };
+                        @endphp
+                        <option value="{{ $catKey }}" {{ request('category') === $catKey ? 'selected' : '' }}>
+                            {{ $catIndicator }} {{ $catLabel }}
+                        </option>
+                    @endforeach
+                </select>
+            </div>
+
+            <div class="w-full sm:w-52 flex-shrink-0">
                 <select name="status" onchange="this.form.submit()" class="w-full input-commerce text-xs font-head font-semibold text-slate-800 bg-white border border-slate-300 rounded-[12px] shadow-2xs">
                     <option value="">Semua Status</option>
                     <option value="PENDING_APPROVAL" {{ request('status') === 'PENDING_APPROVAL' ? 'selected' : '' }}>Menunggu Persetujuan</option>
@@ -57,15 +76,15 @@
                 <button type="submit" class="btn-dark py-2 px-5 flex-1 sm:flex-initial text-xs rounded-full shadow-2xs">
                     Cari
                 </button>
-                @if(request('search') || request('status'))
+                @if(request('search') || request('status') || request('category'))
                     <a href="{{ route('cash-advances.index') }}" class="btn-secondary py-2 px-4 text-xs rounded-full shadow-2xs">
                         Reset
                     </a>
                 @endif
-                <button type="button" onclick="window.print()" class="btn-secondary py-2 px-4 text-xs inline-flex items-center gap-1.5 rounded-full shadow-2xs" title="Cetak Laporan">
-                    <i data-lucide="printer" class="w-3.5 h-3.5 text-slate-500"></i>
-                    <span>Cetak Laporan</span>
-                </button>
+                <a href="{{ route('cash-advances.index', array_merge(request()->query(), ['export' => 'docx'])) }}" class="btn-secondary py-2 px-4 text-xs inline-flex items-center gap-1.5 rounded-full shadow-2xs" title="Cetak Laporan Word (.docx)">
+                    <i data-lucide="file-text" class="w-3.5 h-3.5 text-[#FF3C00]"></i>
+                    <span>Cetak Word (.docx)</span>
+                </a>
                 @if(auth()->user()->isFinance() || auth()->user()->isDirektur() || auth()->user()->isSuperAdmin())
                     <a href="{{ route('soft-deletes.index') }}" class="btn-secondary py-2 px-4 text-xs inline-flex items-center gap-1.5 rounded-full shadow-2xs" title="Arsip Data Terhapus">
                         <i data-lucide="archive" class="w-3.5 h-3.5 text-[#FF3C00]"></i>
@@ -74,6 +93,26 @@
                 @endif
             </div>
         </form>
+
+        <!-- Badge Filter Cepat Kategori (Berwarna per Kebutuhan) -->
+        <div class="flex flex-wrap items-center gap-2 mt-2.5">
+            <span class="text-[11px] font-head font-bold uppercase tracking-wider text-slate-500">Kategori:</span>
+            <a href="{{ route('cash-advances.index', request()->except(['category', 'page'])) }}"
+                class="badge-retail text-[11px] font-head font-bold transition {{ !request('category') ? 'bg-[#050A1E] text-white border-[#050A1E]' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50' }}">
+                Semua
+            </a>
+            @foreach(\App\Models\CashAdvance::CATEGORIES as $catKey => $catLabel)
+                @php
+                    $style = \App\Models\CashAdvance::CATEGORY_STYLES[$catKey];
+                    $isActiveCat = request('category') === $catKey;
+                @endphp
+                <a href="{{ route('cash-advances.index', array_merge(request()->except(['page']), ['category' => $catKey])) }}"
+                    class="badge-retail text-[11px] font-head font-bold inline-flex items-center gap-1.5 transition {{ $isActiveCat ? $style['badge_pill'] . ' shadow-xs' : $style['badge'] . ' hover:opacity-90' }}">
+                    <span class="w-2 h-2 rounded-full {{ $isActiveCat ? 'bg-white' : $style['dot'] }}"></span>
+                    <span>{{ $style['color_name'] }} &bull; {{ $catLabel }}</span>
+                </a>
+            @endforeach
+        </div>
     </div>
 
     <!-- Table & Mobile Cards -->
@@ -108,10 +147,16 @@
 
                         <div>
                             <h3 class="font-head font-bold text-sm text-[#050A1E] leading-snug">{{ $ca->project_name }}</h3>
-                            <div class="flex items-center space-x-2 text-xs text-[#7A7A7A] mt-1 font-body">
+                            <div class="flex flex-wrap items-center gap-1.5 text-xs text-[#7A7A7A] mt-1 font-body">
                                 <span class="font-medium text-slate-800">{{ $ca->user->name }}</span>
                                 <span>&bull;</span>
                                 <span>{{ $ca->user->department ?: 'Staff' }}</span>
+                                @if($ca->category)
+                                    <span class="badge-retail text-[11px] inline-flex items-center gap-1.5 {{ $ca->category_badge_classes }}">
+                                        <span class="w-2 h-2 rounded-full {{ $ca->category_dot_class }}"></span>
+                                        <span>{{ $ca->category_label }}</span>
+                                    </span>
+                                @endif
                             </div>
                         </div>
 
@@ -207,12 +252,30 @@
                                         </span>
                                         <span class="font-head font-bold text-sm text-[#050A1E] block truncate max-w-sm">{{ $ca->project_name }}</span>
                                     </div>
-                                    @if($ca->project_code)
-                                        <span class="block text-xs font-mono text-[#7A7A7A] mt-0.5">{{ $ca->project_code }}</span>
+                                    @if($ca->project_code || $ca->category)
+                                        <div class="flex items-center gap-2 mt-0.5 flex-wrap">
+                                            @if($ca->project_code)
+                                                <span class="text-xs font-mono text-[#7A7A7A]">{{ $ca->project_code }}</span>
+                                            @endif
+                                            @if($ca->category)
+                                                <span class="badge-retail text-[11px] inline-flex items-center gap-1.5 {{ $ca->category_badge_classes }}">
+                                                    <span class="w-2 h-2 rounded-full {{ $ca->category_dot_class }}"></span>
+                                                    <span>{{ $ca->category_label }}</span>
+                                                </span>
+                                            @endif
+                                        </div>
                                     @endif
                                 @else
                                     <span class="font-medium text-[#050A1E] block">{{ $ca->project_name }}</span>
-                                    <span class="block text-xs font-head text-[#7A7A7A]">{{ $ca->project_code ?: '-' }}</span>
+                                    <div class="flex items-center gap-2 mt-0.5 flex-wrap">
+                                        <span class="text-xs font-head text-[#7A7A7A]">{{ $ca->project_code ?: '-' }}</span>
+                                        @if($ca->category)
+                                            <span class="badge-retail text-[11px] inline-flex items-center gap-1.5 {{ $ca->category_badge_classes }}">
+                                                <span class="w-2 h-2 rounded-full {{ $ca->category_dot_class }}"></span>
+                                                <span>{{ $ca->category_label }}</span>
+                                            </span>
+                                        @endif
+                                    </div>
                                 @endif
                             </td>
                             <td class="text-right font-head font-extrabold whitespace-nowrap {{ $ca->status === 'CLOSED' || $ca->current_balance == 0 ? 'text-emerald-700' : 'text-[#FF3C00]' }}">
