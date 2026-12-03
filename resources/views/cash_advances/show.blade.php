@@ -77,7 +77,13 @@
                             {{ $cashAdvance->status === 'CLOSED' ? 'badge-closed' : '' }}
                         ">
                             @if($cashAdvance->status === 'PENDING_APPROVAL')
-                                {{ $cashAdvance->approved_by ? 'Disetujui • Menunggu Pencairan' : 'Menunggu Persetujuan' }}
+                                @if($cashAdvance->approved_by)
+                                    Disetujui Direktur • Menunggu Bukti Transfer
+                                @elseif($cashAdvance->atasan_approved_by)
+                                    Disetujui Atasan • Menunggu Direktur
+                                @else
+                                    Menunggu Persetujuan {{ $cashAdvance->user->isAtasan() || $cashAdvance->user->isFinance() ? 'Direktur' : 'Atasan' }}
+                                @endif
                             @endif
                             @if($cashAdvance->status === 'REJECTED') Ditolak @endif
                             @if($cashAdvance->status === 'ACTIVE') Aktif (Berjalan) @endif
@@ -131,17 +137,40 @@
                             <span class="font-bold text-slate-800">{{ $cashAdvance->user->name }}</span>
                             <span class="text-slate-500">({{ $cashAdvance->user->department ?: 'Staff' }})</span>
                         </div>
+                        @if($cashAdvance->atasan || $cashAdvance->user->manager)
+                            <div class="flex items-center space-x-1.5 font-sans">
+                                <i data-lucide="user-check" class="w-3.5 h-3.5 text-sky-600"></i>
+                                <span>Atasan: <strong class="text-slate-800">{{ $cashAdvance->atasan->name ?? $cashAdvance->user->manager->name }}</strong></span>
+                            </div>
+                        @endif
                         <div class="flex items-center space-x-1.5">
                             <i data-lucide="calendar" class="w-3.5 h-3.5 text-slate-400"></i>
                             <span>Diajukan: {{ $cashAdvance->created_at->format('d/m/Y H:i') }}</span>
                         </div>
+                        @if($cashAdvance->due_date)
+                            <div class="flex items-center space-x-1.5">
+                                <i data-lucide="calendar-check" class="w-3.5 h-3.5 text-[#FF3C00]"></i>
+                                <span>Target Selesai: <strong class="text-slate-800">{{ $cashAdvance->due_date->format('d/m/Y') }}</strong></span>
+                            </div>
+                        @endif
                         @if($cashAdvance->disbursed_at)
                             <div class="flex items-center space-x-1.5">
-                                <i data-lucide="credit-card" class="w-3.5 h-3.5 text-slate-400"></i>
-                                <span>Cair: {{ $cashAdvance->disbursed_at->format('d/m/Y') }} (Ref: {{ $cashAdvance->disbursement_ref }})</span>
+                                <i data-lucide="credit-card" class="w-3.5 h-3.5 text-emerald-600"></i>
+                                <span>Ditransfer: {{ $cashAdvance->disbursed_at->format('d/m/Y') }} (Ref: {{ $cashAdvance->disbursement_ref }})</span>
                             </div>
                         @endif
                     </div>
+
+                    @if($cashAdvance->disbursement_proof_url)
+                        <div class="pt-2">
+                            <a href="{{ $cashAdvance->disbursement_proof_url }}" target="_blank" rel="noopener noreferrer"
+                                class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-xs font-head font-bold text-emerald-800 transition">
+                                <i data-lucide="file-check-2" class="w-4 h-4 text-emerald-600"></i>
+                                <span>Lihat Bukti Transfer Direktur (Ref: {{ $cashAdvance->disbursement_ref }})</span>
+                                <i data-lucide="external-link" class="w-3.5 h-3.5 text-emerald-500"></i>
+                            </a>
+                        </div>
+                    @endif
                 </div>
 
                 <!-- Countdown & Overdue Widget -->
@@ -293,32 +322,44 @@
                 <div class="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5 w-full md:w-auto">
                     <!-- 1. PENDING_APPROVAL -->
                     @if($cashAdvance->status === 'PENDING_APPROVAL')
-                        @if(!$cashAdvance->approved_by)
-                            @if(auth()->user()->canApproveCA($cashAdvance))
-                                <button @click="showApproveModal = true" class="btn-brand text-xs py-2 px-4 w-full sm:w-auto inline-flex items-center gap-1.5">
-                                    <i data-lucide="check" class="w-4 h-4"></i>
-                                    <span>Setujui Pengajuan CA</span>
-                                </button>
-                                <button @click="showRejectModal = true" class="btn-dark text-xs py-2 px-4 border border-[#FF3C00]/40 w-full sm:w-auto inline-flex items-center gap-1.5">
-                                    <i data-lucide="x" class="w-4 h-4 text-[#FF3C00]"></i>
-                                    <span>Tolak CA</span>
-                                </button>
-                            @else
-                                <span class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-head font-medium">
-                                    <i data-lucide="clock" class="w-4 h-4 text-amber-400"></i>
-                                    <span>Menunggu Persetujuan {{ $cashAdvance->user->isAtasan() || $cashAdvance->user->isFinance() ? 'Direktur' : 'Atasan' }}</span>
-                                </span>
-                            @endif
-                        @else
+                        @if(auth()->user()->canApproveAtasanCA($cashAdvance))
+                            <button @click="showApproveModal = true" class="btn-brand text-xs py-2 px-4 w-full sm:w-auto inline-flex items-center gap-1.5">
+                                <i data-lucide="check" class="w-4 h-4"></i>
+                                <span>Setujui CA (Tahap 1: Atasan)</span>
+                            </button>
+                            <button @click="showRejectModal = true" class="btn-dark text-xs py-2 px-4 border border-[#FF3C00]/40 w-full sm:w-auto inline-flex items-center gap-1.5">
+                                <i data-lucide="x" class="w-4 h-4 text-[#FF3C00]"></i>
+                                <span>Tolak CA</span>
+                            </button>
+                        @elseif(auth()->user()->canApproveDirekturCA($cashAdvance))
+                            <button @click="showApproveModal = true" class="btn-brand text-xs py-2 px-4 w-full sm:w-auto inline-flex items-center gap-1.5">
+                                <i data-lucide="check-check" class="w-4 h-4"></i>
+                                <span>Setujui Anggaran CA (Direktur)</span>
+                            </button>
+                            <button @click="showRejectModal = true" class="btn-dark text-xs py-2 px-4 border border-[#FF3C00]/40 w-full sm:w-auto inline-flex items-center gap-1.5">
+                                <i data-lucide="x" class="w-4 h-4 text-[#FF3C00]"></i>
+                                <span>Tolak CA</span>
+                            </button>
+                        @elseif($cashAdvance->approved_by)
                             @if(auth()->user()->canDisburseCA($cashAdvance))
                                 <button @click="showDisburseModal = true" class="btn-brand text-xs py-2 px-4 w-full sm:w-auto inline-flex items-center gap-1.5 shadow-md">
-                                    <i data-lucide="wallet" class="w-4 h-4"></i>
-                                    <span>Catat Pencairan Dana {{ auth()->user()->isFinance() ? '(Finance)' : '(Direktur)' }}</span>
+                                    <i data-lucide="send" class="w-4 h-4"></i>
+                                    <span>Kirim Bukti Transfer (Direktur)</span>
                                 </button>
                             @endif
                             <span class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-head font-medium">
                                 <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i>
-                                <span>Disetujui {{ $cashAdvance->approver->name ?? 'Direktur' }} &bull; Menunggu Pencairan {{ auth()->user()->canDisburseCA($cashAdvance) ? '(Siap Dicairkan)' : 'Finance' }}</span>
+                                <span>Disetujui Direktur ({{ $cashAdvance->approver->name ?? 'Direktur' }}) &bull; Menunggu Bukti Transfer Direktur</span>
+                            </span>
+                        @elseif($cashAdvance->atasan_approved_by)
+                            <span class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-sky-500/10 border border-sky-500/30 text-sky-300 text-xs font-head font-medium">
+                                <i data-lucide="clock" class="w-4 h-4 text-sky-400"></i>
+                                <span>Disetujui Atasan ({{ $cashAdvance->atasanApprover->name ?? 'Atasan' }}) &bull; Menunggu Persetujuan Direktur</span>
+                            </span>
+                        @else
+                            <span class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-head font-medium">
+                                <i data-lucide="clock" class="w-4 h-4 text-amber-400"></i>
+                                <span>Menunggu Persetujuan {{ $cashAdvance->user->isAtasan() || $cashAdvance->user->isFinance() ? 'Direktur' : 'Atasan (' . ($cashAdvance->atasan->name ?? $cashAdvance->user->manager?->name ?? 'Atasan') . ')' }}</span>
                             </span>
                         @endif
                     @endif
@@ -612,6 +653,307 @@
                 <i data-lucide="eye" class="w-4 h-4"></i>
                 <span>Lihat Bukti Refund</span>
             </a>
+        </div>
+    @endif
+
+    <!-- RINCIAN RAB (RENCANA ANGGARAN BIAYA) BY SISTEM -->
+    @if($cashAdvance->items->isNotEmpty())
+        @php
+            $canEditRab = auth()->user()->canEditRAB($cashAdvance);
+            $initialOverallNotes = auth()->user()->isAtasan()
+                ? (string) ($cashAdvance->atasan_approval_notes ?? '')
+                : (auth()->user()->isDirektur() ? (string) ($cashAdvance->approval_notes ?? '') : '');
+            $rabRowsJson = $cashAdvance->items->map(function ($item) {
+                return [
+                    'id' => $item->id,
+                    'item_name' => (string) $item->item_name,
+                    'quantity' => (float) $item->quantity,
+                    'unit' => (string) $item->unit,
+                    'unit_price' => (float) $item->unit_price,
+                    'status' => $item->status,
+                    'reviewer_notes' => (string) ($item->reviewer_notes ?? ''),
+                    'deleted' => false,
+                ];
+            })->values();
+        @endphp
+        <div class="border border-slate-300 rounded-xl overflow-hidden bg-white"
+            @if($canEditRab)
+                x-data="rabAutoSaver({
+                    url: @js(route('cash-advances.rab.update', $cashAdvance)),
+                    deleteBaseUrl: @js(url('/cash-advances/' . $cashAdvance->id . '/rab')),
+                    csrf: @js(csrf_token()),
+                    rows: @js($rabRowsJson),
+                    overallNotes: @js($initialOverallNotes)
+                })"
+            @endif
+        >
+            <div class="px-4 py-2.5 bg-slate-100 border-b border-slate-300 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="table" class="w-4 h-4 text-[#FF3C00]"></i>
+                    <div>
+                        <h3 class="text-xs font-head font-bold uppercase tracking-wider text-[#050A1E] mb-0">
+                            Rencana Anggaran Biaya (RAB)
+                        </h3>
+                    </div>
+                </div>
+                <div class="flex items-center gap-3">
+                    @if($canEditRab)
+                        <span class="badge-retail text-[11px] font-semibold inline-flex items-center gap-1.5"
+                            :class="{
+                                'bg-amber-50 text-amber-800 border-amber-300': saveState === 'saving',
+                                'bg-emerald-50 text-emerald-700 border-emerald-300': saveState === 'saved',
+                                'bg-rose-50 text-rose-700 border-rose-300': saveState === 'error',
+                                'bg-white text-slate-600 border-slate-300': saveState === 'idle'
+                            }">
+                            <span class="w-2 h-2 rounded-full"
+                                :class="{
+                                    'bg-amber-500 animate-pulse': saveState === 'saving',
+                                    'bg-emerald-500': saveState === 'saved',
+                                    'bg-rose-500': saveState === 'error',
+                                    'bg-slate-400': saveState === 'idle'
+                                }"></span>
+                            <span x-text="saveMessage">Auto-save aktif</span>
+                        </span>
+                    @endif
+                </div>
+            </div>
+
+            @if($canEditRab)
+                <form action="{{ route('cash-advances.rab.update', $cashAdvance) }}" method="POST">
+                    @csrf
+                    @method('PUT')
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-xs border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 text-slate-700 border-b border-slate-300 font-head uppercase text-[11px]">
+                                    <th class="border-r border-slate-200 py-2 px-2.5 text-center w-10">No</th>
+                                    <th class="border-r border-slate-200 py-2 px-2.5 text-left w-32">Kategori</th>
+                                    <th class="border-r border-slate-200 py-2 px-2.5 text-left min-w-[170px]">Uraian / Nama Item</th>
+                                    <th class="border-r border-slate-200 py-2 px-2.5 text-center w-20">Qty</th>
+                                    <th class="border-r border-slate-200 py-2 px-2.5 text-left w-24">Satuan</th>
+                                    <th class="border-r border-slate-200 py-2 px-2.5 text-right w-32">Harga Satuan (Rp)</th>
+                                    <th class="border-r border-slate-200 py-2 px-2.5 text-right w-32">Jumlah (Rp)</th>
+                                    <th class="border-r border-slate-200 py-2 px-2.5 text-center w-28">Status</th>
+                                    <th class="border-r border-slate-200 py-2 px-2.5 text-left min-w-[180px]">Catatan Baris</th>
+                                    <th class="py-2 px-2 text-center w-12">Hapus</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-200">
+                                @foreach($cashAdvance->items as $idx => $item)
+                                    <tr x-show="!rows[{{ $idx }}].deleted" class="hover:bg-slate-50/60" :class="rows[{{ $idx }}].status === 'REJECTED' ? 'bg-rose-50/30 opacity-75' : ''">
+                                        <td class="border-r border-slate-200 py-1.5 px-2 text-center font-mono text-slate-500">{{ $idx + 1 }}</td>
+                                        <td class="border-r border-slate-200 py-1.5 px-2.5 text-slate-700 font-medium">
+                                            {{ $item->category_label }}
+                                        </td>
+                                        <td class="border-r border-slate-200 p-1">
+                                            <input type="hidden" name="items[{{ $idx }}][id]" value="{{ $item->id }}" :disabled="rows[{{ $idx }}].deleted">
+                                            <input type="text" name="items[{{ $idx }}][item_name]"
+                                                x-model="rows[{{ $idx }}].item_name"
+                                                @input="scheduleSave()"
+                                                :disabled="rows[{{ $idx }}].deleted"
+                                                required class="w-full border border-slate-200 rounded px-2 py-1 text-xs font-semibold text-slate-900 focus:border-[#FF3C00] focus:outline-none">
+                                            @if($item->notes)
+                                                <div class="text-[10px] text-slate-500 italic px-1 mt-0.5">Pemohon: "{{ $item->notes }}"</div>
+                                            @endif
+                                            @if($item->original_quantity !== null && ((float)$item->original_quantity !== (float)$item->quantity || (float)$item->original_unit_price !== (float)$item->unit_price))
+                                                <div class="text-[10px] text-amber-700 font-mono px-1 mt-0.5">
+                                                    Awal: {{ rtrim(rtrim(number_format($item->original_quantity, 2, ',', '.'), '0'), ',') }} {{ $item->unit }} &times; Rp {{ number_format($item->original_unit_price, 0, ',', '.') }}
+                                                </div>
+                                            @endif
+                                        </td>
+                                        <td class="border-r border-slate-200 p-1">
+                                            <input type="number" name="items[{{ $idx }}][quantity]"
+                                                x-model.number="rows[{{ $idx }}].quantity"
+                                                @input="scheduleSave()"
+                                                :disabled="rows[{{ $idx }}].deleted"
+                                                min="0" step="0.01" required class="w-full border border-slate-200 rounded px-2 py-1 text-xs font-mono text-center focus:border-[#FF3C00] focus:outline-none">
+                                        </td>
+                                        <td class="border-r border-slate-200 p-1">
+                                            <input type="text" name="items[{{ $idx }}][unit]"
+                                                x-model="rows[{{ $idx }}].unit"
+                                                @input="scheduleSave()"
+                                                :disabled="rows[{{ $idx }}].deleted"
+                                                required class="w-full border border-slate-200 rounded px-2 py-1 text-xs focus:border-[#FF3C00] focus:outline-none">
+                                        </td>
+                                        <td class="border-r border-slate-200 p-1">
+                                            <input type="number" name="items[{{ $idx }}][unit_price]"
+                                                x-model.number="rows[{{ $idx }}].unit_price"
+                                                @input="scheduleSave()"
+                                                :disabled="rows[{{ $idx }}].deleted"
+                                                min="0" step="1" required class="w-full border border-slate-200 rounded px-2 py-1 text-xs font-mono text-right focus:border-[#FF3C00] focus:outline-none">
+                                        </td>
+                                        <td class="border-r border-slate-200 py-1.5 px-2.5 text-right font-mono font-bold text-[#050A1E] whitespace-nowrap bg-slate-50/50"
+                                            x-text="formatRupiah(rowSubtotal(rows[{{ $idx }}]))">
+                                            Rp {{ number_format($item->subtotal, 0, ',', '.') }}
+                                        </td>
+                                        <td class="border-r border-slate-200 p-1">
+                                            <select name="items[{{ $idx }}][status]"
+                                                x-model="rows[{{ $idx }}].status"
+                                                @change="saveNow()"
+                                                :disabled="rows[{{ $idx }}].deleted"
+                                                class="w-full border border-slate-200 rounded px-1.5 py-1 text-xs bg-white focus:border-[#FF3C00] focus:outline-none">
+                                                <option value="PENDING">PENDING</option>
+                                                <option value="APPROVED">DISETUJUI</option>
+                                                <option value="REJECTED">DITOLAK</option>
+                                            </select>
+                                        </td>
+                                        <td class="border-r border-slate-200 p-1">
+                                            <input type="text" name="items[{{ $idx }}][reviewer_notes]"
+                                                x-model="rows[{{ $idx }}].reviewer_notes"
+                                                @input="scheduleSave()"
+                                                :disabled="rows[{{ $idx }}].deleted"
+                                                class="w-full border border-slate-200 rounded px-2 py-1 text-xs focus:border-[#FF3C00] focus:outline-none"
+                                                placeholder="Catatan baris...">
+                                        </td>
+                                        <td class="p-1 text-center">
+                                            <button type="button"
+                                                @click="deleteRow({{ $idx }})"
+                                                x-show="activeRowCount > 1"
+                                                class="p-1.5 text-rose-600 hover:bg-rose-50 rounded transition"
+                                                title="Hapus baris RAB">
+                                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                            </button>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                            <tfoot>
+                                <tr class="bg-slate-100 border-t-2 border-slate-300">
+                                    <td colspan="6" class="border-r border-slate-200 py-2 px-3 text-right font-head font-bold text-xs uppercase text-[#050A1E]">
+                                        Total RAB Aktif
+                                    </td>
+                                    <td class="border-r border-slate-200 py-2 px-2.5 text-right font-mono font-black text-sm text-[#FF3C00] whitespace-nowrap"
+                                        x-text="formatRupiah(totalRab)">
+                                        Rp {{ number_format($cashAdvance->rab_total, 0, ',', '.') }}
+                                    </td>
+                                    <td colspan="3" class="py-2 px-2.5 text-[11px] text-slate-500">Auto-save aktif</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+
+                    <!-- Catatan Keseluruhan Atasan / Direktur (Menjelaskan item yang dihapus/diubah) -->
+                    <div class="p-4 bg-slate-50 border-t border-slate-300 space-y-2">
+                        <label class="block text-xs font-head font-bold text-[#050A1E] uppercase tracking-wider">
+                            Catatan Keseluruhan {{ auth()->user()->isAtasan() ? 'Atasan' : 'Direktur' }} (Penjelasan Perubahan / Baris yang Dihapus)
+                        </label>
+                        <textarea name="overall_notes" x-model="overallNotes" @input="scheduleSave()" rows="2"
+                            class="w-full input-commerce text-xs bg-white"
+                            placeholder="Jelaskan alasan penyesuaian RAB atau item yang dihapus (misal: Item kertas A4 dihapus karena stok gudang masih tersedia)..."></textarea>
+                        @if(auth()->user()->isDirektur() && $cashAdvance->atasan_approval_notes)
+                            <div class="p-2.5 rounded-lg bg-sky-50 border border-sky-200 text-xs text-sky-900">
+                                <strong>Catatan Atasan ({{ $cashAdvance->atasanApprover->name ?? 'Atasan' }}):</strong> {{ $cashAdvance->atasan_approval_notes }}
+                            </div>
+                        @endif
+                        <div class="flex items-center justify-between flex-wrap gap-2 pt-1">
+                            <span class="text-[11px] text-slate-500">Setiap perubahan tabel & catatan keseluruhan tersimpan otomatis.</span>
+                            <button type="submit" class="btn-primary text-xs py-1.5 px-4 rounded-md inline-flex items-center gap-1.5">
+                                <i data-lucide="save" class="w-3.5 h-3.5"></i>
+                                <span>Simpan RAB & Catatan</span>
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            @else
+                <div class="overflow-x-auto">
+                    <table class="w-full text-xs border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 text-slate-700 border-b border-slate-300 font-head uppercase text-[11px]">
+                                <th class="border-r border-slate-200 py-2 px-2.5 text-center w-10">No</th>
+                                <th class="border-r border-slate-200 py-2 px-2.5 text-left w-36">Kategori</th>
+                                <th class="border-r border-slate-200 py-2 px-2.5 text-left min-w-[180px]">Uraian / Nama Item</th>
+                                <th class="border-r border-slate-200 py-2 px-2.5 text-center w-20">Qty</th>
+                                <th class="border-r border-slate-200 py-2 px-2.5 text-left w-24">Satuan</th>
+                                <th class="border-r border-slate-200 py-2 px-2.5 text-right w-32">Harga Satuan (Rp)</th>
+                                <th class="border-r border-slate-200 py-2 px-2.5 text-right w-32">Jumlah (Rp)</th>
+                                <th class="border-r border-slate-200 py-2 px-2.5 text-center w-24">Status</th>
+                                <th class="py-2 px-2.5 text-left min-w-[180px]">Catatan Atasan / Direktur</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-200">
+                            @foreach($cashAdvance->items as $idx => $item)
+                                <tr class="hover:bg-slate-50/60 {{ $item->status === 'REJECTED' ? 'opacity-50 bg-rose-50/30' : '' }}">
+                                    <td class="border-r border-slate-200 py-2 px-2.5 text-center font-mono text-slate-500">{{ $idx + 1 }}</td>
+                                    <td class="border-r border-slate-200 py-2 px-2.5 text-slate-700">{{ $item->category_label }}</td>
+                                    <td class="border-r border-slate-200 py-2 px-2.5">
+                                        <div class="font-bold text-slate-900">{{ $item->item_name }}</div>
+                                        @if($item->notes)
+                                            <div class="text-[11px] text-slate-500 italic">Pemohon: "{{ $item->notes }}"</div>
+                                        @endif
+                                    </td>
+                                    <td class="border-r border-slate-200 py-2 px-2.5 text-center font-mono">
+                                        <span class="font-bold text-slate-900">{{ rtrim(rtrim(number_format($item->quantity, 2, ',', '.'), '0'), ',') }}</span>
+                                        @if($item->original_quantity !== null && (float)$item->original_quantity !== (float)$item->quantity)
+                                            <span class="block text-[10px] text-slate-400 line-through">
+                                                {{ rtrim(rtrim(number_format($item->original_quantity, 2, ',', '.'), '0'), ',') }}
+                                            </span>
+                                        @endif
+                                    </td>
+                                    <td class="border-r border-slate-200 py-2 px-2.5 text-slate-700">{{ $item->unit }}</td>
+                                    <td class="border-r border-slate-200 py-2 px-2.5 text-right font-mono">
+                                        <span>Rp {{ number_format($item->unit_price, 0, ',', '.') }}</span>
+                                        @if($item->original_unit_price !== null && (float)$item->original_unit_price !== (float)$item->unit_price)
+                                            <span class="block text-[10px] text-slate-400 line-through">
+                                                Rp {{ number_format($item->original_unit_price, 0, ',', '.') }}
+                                            </span>
+                                        @endif
+                                    </td>
+                                    <td class="border-r border-slate-200 py-2 px-2.5 text-right font-mono font-bold text-slate-900 bg-slate-50/50">
+                                        Rp {{ number_format($item->subtotal, 0, ',', '.') }}
+                                    </td>
+                                    <td class="border-r border-slate-200 py-2 px-2.5 text-center">
+                                        <span class="badge-retail text-[10px] font-bold uppercase
+                                            {{ $item->status === 'APPROVED' ? 'bg-emerald-50 text-emerald-700 border-emerald-300' : '' }}
+                                            {{ $item->status === 'PENDING' ? 'bg-amber-50 text-amber-800 border-amber-300' : '' }}
+                                            {{ $item->status === 'REJECTED' ? 'bg-rose-50 text-rose-700 border-rose-300' : '' }}
+                                        ">
+                                            {{ $item->status === 'APPROVED' ? 'DISETUJUI' : ($item->status === 'REJECTED' ? 'DITOLAK' : 'PENDING') }}
+                                        </span>
+                                    </td>
+                                    <td class="py-2 px-2.5">
+                                        @if($item->reviewer_notes)
+                                            <span class="text-xs text-slate-700">"{{ $item->reviewer_notes }}"</span>
+                                            @if($item->updater)
+                                                <span class="block text-[10px] text-amber-800 font-semibold">&mdash; {{ $item->updater->name }}</span>
+                                            @endif
+                                        @else
+                                            <span class="text-slate-400">-</span>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                        <tfoot>
+                            <tr class="bg-slate-100 border-t-2 border-slate-300">
+                                <td colspan="6" class="border-r border-slate-200 py-2 px-3 text-right font-head font-bold text-xs uppercase text-[#050A1E]">
+                                    Total RAB Aktif
+                                </td>
+                                <td class="border-r border-slate-200 py-2 px-2.5 text-right font-mono font-black text-sm text-[#FF3C00] whitespace-nowrap">
+                                    Rp {{ number_format($cashAdvance->rab_total, 0, ',', '.') }}
+                                </td>
+                                <td colspan="2" class="py-2 px-2.5 text-[11px] text-slate-500"></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+                @if($cashAdvance->atasan_approval_notes || $cashAdvance->approval_notes)
+                    <div class="p-4 bg-slate-50 border-t border-slate-200 space-y-2 text-xs">
+                        @if($cashAdvance->atasan_approval_notes)
+                            <div class="p-2.5 rounded-lg bg-sky-50 border border-sky-200 text-sky-900">
+                                <strong>Catatan Keseluruhan Atasan ({{ $cashAdvance->atasanApprover->name ?? $cashAdvance->atasan->name ?? 'Atasan' }}):</strong>
+                                <p class="mb-0 mt-0.5">{{ $cashAdvance->atasan_approval_notes }}</p>
+                            </div>
+                        @endif
+                        @if($cashAdvance->approval_notes)
+                            <div class="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900">
+                                <strong>Catatan Keseluruhan Direktur ({{ $cashAdvance->approver->name ?? 'Direktur' }}):</strong>
+                                <p class="mb-0 mt-0.5">{{ $cashAdvance->approval_notes }}</p>
+                            </div>
+                        @endif
+                    </div>
+                @endif
+            @endif
         </div>
     @endif
 
@@ -1078,19 +1420,33 @@
             x-transition:leave-start="opacity-100 scale-100 translate-y-0"
             x-transition:leave-end="opacity-0 scale-95 translate-y-2"
             class="card-commerce max-w-md w-full p-6 shadow-2xl">
-            <h3 class="text-base font-bold text-retail-ink mb-1">Setujui Cash Advance</h3>
+            <h3 class="text-base font-bold text-retail-ink mb-1">
+                {{ auth()->user()->canApproveAtasanCA($cashAdvance) ? 'Setujui Cash Advance (Tahap 1: Atasan)' : 'Setujui Anggaran CA (Tahap 2: Direktur)' }}
+            </h3>
             <p class="text-xs font-mono text-slate-500 mb-4">{{ $cashAdvance->ca_number }} &bull; {{ $cashAdvance->project_name }}</p>
 
             <form action="{{ route('cash-advances.approve', $cashAdvance) }}" method="POST" class="space-y-4">
                 @csrf
-                <div>
-                    <label class="block text-xs font-bold text-retail-ink uppercase mb-1">Nominal Disetujui (Rp) <span class="text-rose-500">*</span></label>
-                    <input type="number" name="approved_amount" value="{{ old('approved_amount', (int)$cashAdvance->requested_amount) }}" required min="1000" step="1"
-                        class="w-full input-commerce font-mono font-bold text-slate-900">
-                </div>
+                @if($cashAdvance->items->isNotEmpty())
+                    <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                        <span class="block text-[11px] font-bold text-slate-500 uppercase">Total Akumulasi RAB yang Disetujui</span>
+                        <span class="block text-lg font-mono font-black text-[#FF3C00] mt-0.5">
+                            Rp {{ number_format($cashAdvance->rab_total, 0, ',', '.') }}
+                        </span>
+                        <span class="block text-[11px] text-slate-500 mt-1">
+                            Nominal dihitung otomatis dari tabel RAB. Jika ingin mengubah nominal, sesuaikan item pada tabel RAB terlebih dahulu.
+                        </span>
+                    </div>
+                @else
+                    <div>
+                        <label class="block text-xs font-bold text-retail-ink uppercase mb-1">Nominal Disetujui (Rp) <span class="text-rose-500">*</span></label>
+                        <input type="number" name="approved_amount" value="{{ old('approved_amount', (int)($cashAdvance->approved_amount ?: $cashAdvance->requested_amount)) }}" required min="1000" step="1"
+                            class="w-full input-commerce font-mono font-bold text-slate-900">
+                    </div>
+                @endif
                 <div>
                     <label class="block text-xs font-bold text-retail-ink uppercase mb-1">Catatan Persetujuan (Opsional)</label>
-                    <textarea name="approval_notes" rows="3" class="w-full input-commerce" placeholder="Contoh: Disetujui sesuai rencana kerja lapangan."></textarea>
+                    <textarea name="approval_notes" rows="3" class="w-full input-commerce" placeholder="Contoh: Disetujui sesuai penyesuaian RAB."></textarea>
                 </div>
                 <div class="flex justify-end space-x-2 pt-2 border-t border-slate-100">
                     <button type="button" @click="showApproveModal = false" class="btn-secondary py-1.5 px-3 text-xs">Batal</button>
@@ -1151,13 +1507,13 @@
             x-transition:leave-start="opacity-100 scale-100 translate-y-0"
             x-transition:leave-end="opacity-0 scale-95 translate-y-2"
             class="card-commerce max-w-md w-full p-6 shadow-2xl">
-            <h3 class="text-base font-bold text-retail-ink mb-1">Catat Pencairan Dana</h3>
-            <p class="text-xs text-slate-500 mb-4">Mencairkan dana sebesar <strong class="font-mono text-retail-ink">Rp {{ number_format($cashAdvance->approved_amount, 0, ',', '.') }}</strong> ke rekening pemohon.</p>
+            <h3 class="text-base font-bold text-retail-ink mb-1">Kirim Bukti Transfer Pencairan (Direktur)</h3>
+            <p class="text-xs text-slate-500 mb-4">Mencairkan dana sebesar <strong class="font-mono text-retail-ink">Rp {{ number_format($cashAdvance->approved_amount, 0, ',', '.') }}</strong>. Bukti transfer akan dikirimkan ke Karyawan dan Atasannya.</p>
 
-            <form action="{{ route('cash-advances.disburse', $cashAdvance) }}" method="POST" class="space-y-4">
+            <form action="{{ route('cash-advances.disburse', $cashAdvance) }}" method="POST" enctype="multipart/form-data" class="space-y-4">
                 @csrf
                 <div>
-                    <label class="block text-xs font-bold text-retail-ink uppercase mb-1">Tanggal Pencairan <span class="text-rose-500">*</span></label>
+                    <label class="block text-xs font-bold text-retail-ink uppercase mb-1">Tanggal Transfer <span class="text-rose-500">*</span></label>
                     <input type="date" name="disbursed_at" value="{{ date('Y-m-d') }}" max="{{ date('Y-m-d') }}" required
                         class="w-full input-commerce font-mono">
                 </div>
@@ -1167,12 +1523,17 @@
                         class="w-full input-commerce font-mono">
                 </div>
                 <div>
+                    <label class="block text-xs font-bold text-retail-ink uppercase mb-1">Upload Bukti Transfer (JPG, PNG, PDF) <span class="text-rose-500">*</span></label>
+                    <input type="file" name="disbursement_proof" required accept="image/*,application/pdf"
+                        class="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-slate-200 file:text-retail-ink hover:file:bg-slate-300 cursor-pointer">
+                </div>
+                <div>
                     <label class="block text-xs font-bold text-retail-ink uppercase mb-1">Catatan Tambahan</label>
                     <textarea name="disbursement_notes" rows="2" class="w-full input-commerce"></textarea>
                 </div>
                 <div class="flex justify-end space-x-2 pt-2 border-t border-slate-100">
                     <button type="button" @click="showDisburseModal = false" class="btn-secondary py-1.5 px-3 text-xs">Batal</button>
-                    <button type="submit" class="btn-primary text-xs py-1.5 px-3.5">Konfirmasi Pencairan</button>
+                    <button type="submit" class="btn-primary text-xs py-1.5 px-3.5">Kirim Bukti Transfer</button>
                 </div>
             </form>
         </div>
@@ -1597,3 +1958,111 @@
 
 </div>
 @endsection
+
+@push('scripts')
+<script>
+    function rabAutoSaver(config) {
+        return {
+            url: config.url,
+            deleteBaseUrl: config.deleteBaseUrl,
+            csrf: config.csrf,
+            rows: config.rows || [],
+            overallNotes: config.overallNotes || '',
+            saveState: 'idle',
+            saveMessage: 'Auto-save aktif',
+            timer: null,
+
+            get activeRowCount() {
+                return this.rows.filter(r => !r.deleted).length;
+            },
+
+            rowSubtotal(row) {
+                if (row.deleted || row.status === 'REJECTED') return 0;
+                const q = parseFloat(row.quantity) || 0;
+                const p = parseFloat(row.unit_price) || 0;
+                return Math.max(0, Math.round(q * p));
+            },
+
+            get totalRab() {
+                return this.rows.reduce((sum, r) => sum + this.rowSubtotal(r), 0);
+            },
+
+            formatRupiah(val) {
+                return 'Rp ' + new Intl.NumberFormat('id-ID').format(Math.round(val || 0));
+            },
+
+            scheduleSave() {
+                this.saveState = 'saving';
+                this.saveMessage = 'Menyimpan otomatis...';
+                clearTimeout(this.timer);
+                this.timer = setTimeout(() => this.saveNow(), 750);
+            },
+
+            async saveNow() {
+                clearTimeout(this.timer);
+                this.saveState = 'saving';
+                this.saveMessage = 'Menyimpan otomatis...';
+
+                try {
+                    const activeItems = this.rows.filter(r => !r.deleted);
+                    const response = await fetch(this.url, {
+                        method: 'PUT',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': this.csrf,
+                        },
+                        body: JSON.stringify({
+                            items: activeItems,
+                            overall_notes: this.overallNotes
+                        }),
+                    });
+
+                    if (!response.ok) {
+                        throw new Error('Gagal menyimpan');
+                    }
+
+                    const data = await response.json();
+                    this.saveState = 'saved';
+                    this.saveMessage = `Tersimpan otomatis (${data.saved_at || 'baru saja'})`;
+                } catch (e) {
+                    this.saveState = 'error';
+                    this.saveMessage = 'Gagal auto-save, klik Simpan manual';
+                }
+            },
+
+            async deleteRow(idx) {
+                const row = this.rows[idx];
+                if (!row || this.activeRowCount <= 1) return;
+                if (!confirm(`Hapus baris RAB "${row.item_name}"?`)) return;
+
+                clearTimeout(this.timer);
+                this.saveState = 'saving';
+                this.saveMessage = 'Menghapus baris...';
+
+                try {
+                    const response = await fetch(`${this.deleteBaseUrl}/${row.id}`, {
+                        method: 'DELETE',
+                        headers: {
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': this.csrf,
+                        },
+                    });
+
+                    const data = await response.json();
+                    if (!response.ok) {
+                        throw new Error(data.message || 'Gagal menghapus baris');
+                    }
+
+                    row.deleted = true;
+                    this.saveState = 'saved';
+                    this.saveMessage = 'Baris dihapus';
+                } catch (e) {
+                    this.saveState = 'error';
+                    this.saveMessage = e.message || 'Gagal menghapus baris';
+                }
+            }
+        };
+    }
+</script>
+@endpush

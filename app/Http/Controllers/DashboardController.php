@@ -78,9 +78,15 @@ class DashboardController extends Controller
 
         // 4. Kalkulasi metrik spesifik untuk peran Atasan (Managerial View)
         if ($user->isAtasan()) {
-            // Jumlah pengajuan CA bawahan yang menanti persetujuan Atasan
-            $stats['pending_approval_count'] = CashAdvance::whereIn('user_id', $subordinateIds)
+            // Jumlah pengajuan CA yang menanti persetujuan Atasan (baik dipilih saat pengajuan maupun bawahan langsung)
+            $stats['pending_approval_count'] = CashAdvance::where(function ($q) use ($user, $subordinateIds) {
+                    $q->where('atasan_id', $user->id)
+                      ->orWhere(function ($sq) use ($subordinateIds) {
+                          $sq->whereNull('atasan_id')->whereIn('user_id', $subordinateIds);
+                      });
+                })
                 ->where('status', 'PENDING_APPROVAL')
+                ->whereNull('atasan_approved_by')
                 ->whereNull('approved_by')
                 ->count();
 
@@ -91,20 +97,18 @@ class DashboardController extends Controller
                 ->count();
         }
 
-        // 5. Kalkulasi metrik spesifik untuk peran Finance (Treasury & Verification View)
+        // 5. Kalkulasi metrik spesifik untuk peran Finance (Audit & Verification View)
         if ($user->isFinance()) {
-            // Jumlah CA yang sudah disetujui Atasan dan siap dicairkan dananya oleh Finance
-            $stats['pending_disbursement_count'] = CashAdvance::where('status', 'PENDING_APPROVAL')
-                ->whereNotNull('approved_by')
-                ->count();
+            // Finance hanya mengecek / audit (tidak mencairkan dana CA)
+            $stats['pending_disbursement_count'] = 0;
 
             // Jumlah struk/bukti pengeluaran yang menanti proses audit & verifikasi oleh Finance
             $stats['pending_verification_count'] = Expense::where('verification_status', 'PENDING')
                 ->whereHas('cashAdvance')
                 ->count();
 
-            // Jumlah Top-Up yang menanti tinjauan Finance atau siap dicairkan
-            $stats['pending_topup_count'] = TopUp::whereIn('status', ['PENDING_FINANCE', 'APPROVED'])
+            // Jumlah Top-Up yang menanti tinjauan Finance
+            $stats['pending_topup_count'] = TopUp::whereIn('status', ['PENDING_FINANCE'])
                 ->whereHas('cashAdvance')
                 ->count();
 
@@ -121,14 +125,18 @@ class DashboardController extends Controller
 
         // 6. Kalkulasi metrik spesifik untuk peran Direktur (Executive View)
         if ($user->isDirektur()) {
-            // Direktur menangani persetujuan khusus bila pemohon adalah Atasan atau Tim Finance
-            $stats['pending_approval_count'] = CashAdvance::whereHas('user', function ($q) {
-                $q->whereIn('role', ['atasan', 'finance']);
-            })->where('status', 'PENDING_APPROVAL')
-              ->whereNull('approved_by')
-              ->count();
+            // Direktur menyetujui CA yang sudah disetujui Atasan atau diajukan langsung oleh Atasan/Finance
+            $stats['pending_approval_count'] = CashAdvance::where('status', 'PENDING_APPROVAL')
+                ->whereNull('approved_by')
+                ->where(function ($q) {
+                    $q->whereNotNull('atasan_approved_by')
+                      ->orWhereHas('user', function ($uq) {
+                          $uq->whereIn('role', ['atasan', 'finance']);
+                      });
+                })
+                ->count();
 
-            // Antrean pencairan dana perusahaan
+            // Antrean transfer & kirim bukti transfer oleh Direktur
             $stats['pending_disbursement_count'] = CashAdvance::where('status', 'PENDING_APPROVAL')
                 ->whereNotNull('approved_by')
                 ->count();

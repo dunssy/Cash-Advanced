@@ -135,7 +135,7 @@
                                 {{ $ca->status === 'CLOSED' ? 'badge-closed' : '' }}
                             ">
                                 @if($ca->status === 'PENDING_APPROVAL')
-                                    {{ $ca->approved_by ? 'Disetujui • Menunggu Pencairan' : 'Menunggu Persetujuan' }}
+                                    {{ $ca->approved_by ? 'Disetujui Direktur • Menunggu Transfer' : ($ca->atasan_approved_by ? 'Disetujui Atasan • Menunggu Direktur' : 'Menunggu Persetujuan') }}
                                 @endif
                                 @if($ca->status === 'REJECTED') Ditolak @endif
                                 @if($ca->status === 'ACTIVE') Aktif @endif
@@ -313,7 +313,7 @@
                                     {{ $ca->status === 'CLOSED' ? 'badge-closed' : '' }}
                                 ">
                                     @if($ca->status === 'PENDING_APPROVAL')
-                                        {{ $ca->approved_by ? 'Disetujui • Menunggu Pencairan' : 'Menunggu Persetujuan' }}
+                                        {{ $ca->approved_by ? 'Disetujui Direktur • Menunggu Transfer' : ($ca->atasan_approved_by ? 'Disetujui Atasan • Menunggu Direktur' : 'Menunggu Persetujuan') }}
                                     @endif
                                     @if($ca->status === 'REJECTED') Ditolak @endif
                                     @if($ca->status === 'ACTIVE') Aktif @endif

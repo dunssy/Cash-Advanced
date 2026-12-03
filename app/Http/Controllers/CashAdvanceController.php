@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
 use App\Models\CashAdvance;
+use App\Models\CashAdvanceItem;
 use App\Models\SystemNotification;
 use App\Models\SystemSetting;
 use App\Models\User;
@@ -68,10 +69,11 @@ class CashAdvanceController extends Controller
             // Karyawan hanya melihat data miliknya sendiri
             $query->where('user_id', $user->id);
         } elseif ($user->isAtasan()) {
-            // Atasan melihat data pribadi dan data bawahan langsungnya
+            // Atasan melihat data pribadi, bawahan langsung, dan CA yang memilih dirinya sebagai Atasan
             $subordinateIds = $user->subordinates()->pluck('id')->toArray();
             $query->where(function ($q) use ($user, $subordinateIds) {
                 $q->where('user_id', $user->id)
+                  ->orWhere('atasan_id', $user->id)
                   ->orWhereIn('user_id', $subordinateIds);
             });
         }
@@ -169,8 +171,14 @@ class CashAdvanceController extends Controller
             $previewCaNumber = sprintf('CA-%s%s-%04d', date('Y'), date('m'), $countThisMonth);
         }
 
-        // 4. Render antarmuka pembuatan pengajuan CA baru
-        return view('cash_advances.create', compact('previewCaNumber'));
+        // 4. Daftar Atasan aktif untuk dipilih Karyawan saat pengajuan
+        $atasans = User::where('role', 'atasan')
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get();
+
+        // 5. Render antarmuka pembuatan pengajuan CA baru
+        return view('cash_advances.create', compact('previewCaNumber', 'atasans'));
     }
 
     /**
@@ -198,23 +206,73 @@ class CashAdvanceController extends Controller
             return back()->with('error', 'Pengajuan ditolak sistem: Anda masih memiliki Cash Advance aktif yang belum berstatus CLOSED.');
         }
 
-        // 3. Validasi formulir pengajuan
+        // 3. Validasi formulir pengajuan (RAB by sistem, pilih Atasan, kalender waktu selesai)
+        $atasanRule = $user->isKaryawan()
+            ? ['required', 'integer', Rule::exists('users', 'id')->where('role', 'atasan')->where('is_active', true)]
+            : ['nullable', 'integer', Rule::exists('users', 'id')->where('role', 'atasan')->where('is_active', true)];
+
         $validated = $request->validate([
             'category' => ['required', 'string', Rule::in(array_keys(CashAdvance::CATEGORIES))],
+            'atasan_id' => $atasanRule,
             'project_name' => ['required_without:attachment', 'nullable', 'string', 'max:255'],
+            'due_date' => ['required', 'date', 'after_or_equal:today'],
             'purpose' => ['required', 'string'],
-            'requested_amount' => ['required', 'numeric', 'min:10000'],
             'attachment' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,doc,docx', 'max:10240'],
+            'items' => ['required', 'array', 'min:1'],
+            'items.*.category' => ['required', 'string', Rule::in(['material', 'transport', 'sewa_alat', 'konsumsi', 'lainnya'])],
+            'items.*.item_name' => ['required', 'string', 'max:255'],
+            'items.*.quantity' => ['required', 'numeric', 'min:0.01'],
+            'items.*.unit' => ['required', 'string', 'max:50'],
+            'items.*.unit_price' => ['required', 'numeric', 'min:0'],
+            'items.*.notes' => ['nullable', 'string', 'max:500'],
         ], [
             'category.required' => 'Kategori pengajuan CA wajib dipilih.',
             'category.in' => 'Kategori pengajuan CA tidak valid.',
+            'atasan_id.required' => 'Atasan penyetuju wajib dipilih.',
+            'atasan_id.exists' => 'Atasan yang dipilih tidak valid atau tidak aktif.',
             'project_name.required_without' => 'Nama proyek wajib diisi (atau pilih file lampiran agar terisi otomatis).',
+            'due_date.required' => 'Target tanggal selesai proyek wajib dipilih melalui kalender.',
+            'due_date.after_or_equal' => 'Target tanggal selesai proyek tidak boleh sebelum hari ini.',
             'purpose.required' => 'Tujuan proyek wajib diisi.',
-            'requested_amount.required' => 'Nominal pengajuan wajib diisi.',
-            'requested_amount.min' => 'Nominal pengajuan minimal Rp 10.000.',
+            'items.required' => 'Minimal harus ada 1 baris rincian RAB.',
+            'items.min' => 'Minimal harus ada 1 baris rincian RAB.',
+            'items.*.item_name.required' => 'Nama item pada RAB wajib diisi.',
+            'items.*.quantity.min' => 'Kuantitas item RAB harus lebih dari 0.',
+            'items.*.unit.required' => 'Satuan item RAB wajib diisi.',
+            'items.*.unit_price.min' => 'Harga satuan item RAB tidak boleh negatif.',
             'attachment.mimes' => 'Format lampiran harus berupa PDF, JPG, PNG, DOC, atau DOCX.',
             'attachment.max' => 'Ukuran file lampiran maksimal 10 MB.',
         ]);
+
+        // Hitung total nominal pengajuan dari RAB (By System)
+        $calculatedTotal = 0;
+        $preparedItems = [];
+        foreach ($validated['items'] as $itemInput) {
+            $qty = round((float) $itemInput['quantity'], 2);
+            $price = round((float) $itemInput['unit_price'], 2);
+            $subtotal = round($qty * $price, 2);
+            $calculatedTotal += $subtotal;
+
+            $preparedItems[] = [
+                'category' => $itemInput['category'],
+                'item_name' => trim($itemInput['item_name']),
+                'quantity' => $qty,
+                'original_quantity' => $qty,
+                'unit' => trim($itemInput['unit']),
+                'unit_price' => $price,
+                'original_unit_price' => $price,
+                'subtotal' => $subtotal,
+                'original_subtotal' => $subtotal,
+                'notes' => isset($itemInput['notes']) ? trim((string) $itemInput['notes']) : null,
+                'status' => 'PENDING',
+            ];
+        }
+
+        if ($calculatedTotal < 10000) {
+            return back()
+                ->withErrors(['items' => 'Total akumulasi RAB pengajuan CA minimal Rp 10.000.'])
+                ->withInput();
+        }
 
         // Pastikan isi CKEditor tidak hanya tag HTML kosong
         $plainPurpose = trim(strip_tags(html_entity_decode($validated['purpose'], ENT_QUOTES | ENT_HTML5, 'UTF-8')));
@@ -257,41 +315,56 @@ class CashAdvanceController extends Controller
         }
         $projectCode = sprintf('PRJ-%s%s-%04d', date('Y'), date('m'), $countThisMonth);
 
-        // 5. Simpan record Cash Advance baru (1 CA = 1 Karyawan)
-        $ca = CashAdvance::create([
-            'ca_number' => $caNumber,
-            'user_id' => $user->id,
-            'project_name' => $projectName,
-            'project_code' => $projectCode,
-            'category' => $validated['category'],
-            'purpose' => $validated['purpose'],
-            'attachment_path' => $attachmentPath,
-            'attachment_original_name' => $attachmentOriginalName,
-            'requested_amount' => $validated['requested_amount'],
-            'status' => 'PENDING_APPROVAL',
-        ]);
+        $selectedAtasanId = $user->isKaryawan() ? ($validated['atasan_id'] ?? $user->manager_id) : null;
+        $dueDate = Carbon::parse($validated['due_date'])->endOfDay();
+
+        // 5. Simpan record Cash Advance baru & item RAB dalam transaksi database
+        $ca = DB::transaction(function () use ($caNumber, $user, $selectedAtasanId, $projectName, $projectCode, $validated, $attachmentPath, $attachmentOriginalName, $calculatedTotal, $dueDate, $preparedItems) {
+            $createdCa = CashAdvance::create([
+                'ca_number' => $caNumber,
+                'user_id' => $user->id,
+                'atasan_id' => $selectedAtasanId,
+                'project_name' => $projectName,
+                'project_code' => $projectCode,
+                'category' => $validated['category'],
+                'purpose' => $validated['purpose'],
+                'attachment_path' => $attachmentPath,
+                'attachment_original_name' => $attachmentOriginalName,
+                'requested_amount' => $calculatedTotal,
+                'due_date' => $dueDate,
+                'status' => 'PENDING_APPROVAL',
+            ]);
+
+            foreach ($preparedItems as $itemData) {
+                $createdCa->items()->create(array_merge($itemData, [
+                    'user_id' => $user->id,
+                ]));
+            }
+
+            return $createdCa;
+        });
 
         // 6. Rekam peristiwa pembuatan CA ke Audit Log
         AuditLog::record(
             'CA_CREATED',
             $ca,
-            "Pengajuan CA {$ca->ca_number} dibuat oleh {$user->name} dengan nominal Rp " . number_format($ca->requested_amount, 0, ',', '.'),
+            "Pengajuan CA {$ca->ca_number} dibuat oleh {$user->name} dengan akumulasi RAB Rp " . number_format($ca->requested_amount, 0, ',', '.'),
             null,
             $ca->toArray()
         );
 
-        // 7. Notifikasi persetujuan
-        if ($user->isKaryawan() && $user->manager_id) {
-            // Notifikasi ke Atasan langsung pemohon
+        // 7. Notifikasi persetujuan & audit
+        if ($user->isKaryawan() && $ca->atasan_id) {
+            // Notifikasi ke Atasan yang dipilih pemohon
             SystemNotification::send(
-                $user->manager_id,
+                $ca->atasan_id,
                 'Pengajuan Cash Advance Baru',
-                "Karyawan {$user->name} telah mengajukan Cash Advance {$ca->ca_number} ({$ca->project_name}) sebesar Rp " . number_format($ca->requested_amount, 0, ',', '.') . " yang memerlukan persetujuan Anda.",
+                "Karyawan {$user->name} telah mengajukan Cash Advance {$ca->ca_number} ({$ca->project_name}) sebesar Rp " . number_format($ca->requested_amount, 0, ',', '.') . " yang memerlukan peninjauan RAB dan persetujuan Anda.",
                 'info',
                 route('cash-advances.show', $ca)
             );
         } elseif ($ca->user->isAtasan() || $ca->user->isFinance()) {
-            $direkturs = User::where('role', 'direktur')->get();
+            $direkturs = User::where('role', 'direktur')->where('is_active', true)->get();
             foreach ($direkturs as $dir) {
                 SystemNotification::send(
                     $dir->id,
@@ -303,8 +376,20 @@ class CashAdvanceController extends Controller
             }
         }
 
+        // Notifikasi ke tim Finance untuk pengecekan / audit pengajuan CA baru
+        $finances = User::where('role', 'finance')->where('is_active', true)->where('id', '!=', $user->id)->get();
+        foreach ($finances as $fin) {
+            SystemNotification::send(
+                $fin->id,
+                'Pengajuan CA Baru (Audit Finance)',
+                "{$user->name} mengajukan Cash Advance {$ca->ca_number} ({$ca->project_name}) sebesar Rp " . number_format($ca->requested_amount, 0, ',', '.') . ".",
+                'info',
+                route('cash-advances.show', $ca)
+            );
+        }
+
         return redirect()->route('cash-advances.show', $ca)
-            ->with('success', "Cash Advance {$ca->ca_number} berhasil diajukan dan sedang menunggu persetujuan.");
+            ->with('success', "Cash Advance {$ca->ca_number} berhasil diajukan dengan total RAB Rp " . number_format($ca->requested_amount, 0, ',', '.') . ".");
     }
 
     /**
@@ -347,10 +432,13 @@ class CashAdvanceController extends Controller
         // 2. Eager loading seluruh relasi data terkait
         $cashAdvance->load([
             'user.manager',
+            'atasan',
+            'atasanApprover',
             'approver',
             'disburser',
             'closer',
             'unlocker',
+            'items.updater',
             'topUps.approverAtasan',
             'topUps.approverFinance',
             'topUps.approverDirektur',
@@ -366,19 +454,222 @@ class CashAdvanceController extends Controller
     }
 
     /**
-     * Menyetujui pengajuan Cash Advance oleh Atasan langsung atau Direktur.
+     * Memperbarui rincian RAB (Rencana Anggaran Biaya) oleh Atasan atau Direktur.
      *
-     * Alur kerja:
-     * 1. Menegakkan pemisahan tugas (Separation of Duties): Pemohon dilarang menyetujui pengajuannya sendiri.
-     * 2. Memastikan status dokumen saat ini adalah 'PENDING_APPROVAL'.
-     * 3. Memvalidasi nominal yang disetujui (dapat disetujui penuh atau disesuaikan).
-     * 4. Memperbarui nominal disetujui, identitas penyetuju, dan waktu persetujuan.
-     * 5. Mencatat ke Audit Log.
-     * 6. Mengirimkan notifikasi ke pemohon serta seluruh tim Finance bahwa dana siap dicairkan.
-     *
-     * @param  \Illuminate\Http\Request  $request Objek HTTP Request yang memuat nominal dan catatan persetujuan.
-     * @param  \App\Models\CashAdvance  $cashAdvance Model Cash Advance yang disetujui.
-     * @return \Illuminate\Http\RedirectResponse
+     * Hanya Atasan yang dipilih atau Direktur yang dapat mengubah item RAB
+     * dan menambahkan catatan per baris sebelum CA disetujui oleh Direktur.
+     */
+    public function updateRab(Request $request, CashAdvance $cashAdvance): RedirectResponse|JsonResponse
+    {
+        $user = Auth::user();
+
+        if (!$user->canEditRAB($cashAdvance)) {
+            if ($request->expectsJson()) {
+                return response()->json(['message' => 'Akses ditolak: Hanya Atasan yang ditunjuk atau Direktur yang dapat mengubah RAB.'], 403);
+            }
+            abort(403, 'Akses ditolak: Hanya Atasan yang ditunjuk atau Direktur yang dapat mengubah RAB.');
+        }
+
+        $validated = $request->validate([
+            'items' => ['required', 'array', 'min:1'],
+            'items.*.id' => ['required', 'integer'],
+            'items.*.item_name' => ['nullable', 'string', 'max:255'],
+            'items.*.quantity' => ['required', 'numeric', 'min:0'],
+            'items.*.unit' => ['nullable', 'string', 'max:50'],
+            'items.*.unit_price' => ['required', 'numeric', 'min:0'],
+            'items.*.status' => ['required', 'string', Rule::in(['PENDING', 'APPROVED', 'REJECTED'])],
+            'items.*.reviewer_notes' => ['nullable', 'string', 'max:500'],
+            'overall_notes' => ['nullable', 'string', 'max:2000'],
+        ], [
+            'items.required' => 'Data RAB tidak ditemukan.',
+            'items.*.quantity.min' => 'Kuantitas tidak boleh negatif.',
+            'items.*.unit_price.min' => 'Harga satuan tidak boleh negatif.',
+        ]);
+
+        $oldSnapshot = $cashAdvance->items()->get()->toArray();
+
+        $approvedTotal = DB::transaction(function () use ($cashAdvance, $validated, $user) {
+            foreach ($validated['items'] as $row) {
+                $item = $cashAdvance->items()->where('id', $row['id'])->first();
+                if (!$item) {
+                    continue;
+                }
+
+                $qty = round((float) $row['quantity'], 2);
+                $price = round((float) $row['unit_price'], 2);
+                $status = $row['status'];
+                $subtotal = $status === 'REJECTED' ? 0 : round($qty * $price, 2);
+
+                $updateData = [
+                    'quantity' => $qty,
+                    'unit_price' => $price,
+                    'subtotal' => $subtotal,
+                    'status' => $status,
+                    'reviewer_notes' => isset($row['reviewer_notes']) ? trim((string) $row['reviewer_notes']) : null,
+                    'updated_by' => $user->id,
+                ];
+
+                if (!empty($row['item_name'])) {
+                    $updateData['item_name'] = trim((string) $row['item_name']);
+                }
+                if (!empty($row['unit'])) {
+                    $updateData['unit'] = trim((string) $row['unit']);
+                }
+
+                if ($item->original_quantity === null) {
+                    $updateData['original_quantity'] = $item->quantity;
+                    $updateData['original_unit_price'] = $item->unit_price;
+                    $updateData['original_subtotal'] = $item->subtotal;
+                }
+
+                $item->update($updateData);
+            }
+
+            $total = (float) $cashAdvance->items()
+                ->where('status', '!=', 'REJECTED')
+                ->sum('subtotal');
+
+            $caUpdate = ['approved_amount' => $total];
+            if (array_key_exists('overall_notes', $validated)) {
+                $noteText = trim((string) ($validated['overall_notes'] ?? ''));
+                if ($user->isAtasan()) {
+                    $caUpdate['atasan_approval_notes'] = $noteText !== '' ? $noteText : null;
+                } elseif ($user->isDirektur()) {
+                    $caUpdate['approval_notes'] = $noteText !== '' ? $noteText : null;
+                }
+            }
+
+            $cashAdvance->update($caUpdate);
+
+            return $total;
+        });
+
+        AuditLog::record(
+            'CA_RAB_UPDATED',
+            $cashAdvance,
+            "Rincian RAB CA {$cashAdvance->ca_number} diperbarui oleh {$user->name}. Total RAB terkini: Rp " . number_format($approvedTotal, 0, ',', '.'),
+            $oldSnapshot,
+            $cashAdvance->items()->get()->toArray()
+        );
+
+        // Kirim notifikasi perubahan RAB ke Karyawan & Finance (dibatasi agar tidak spam saat auto-save)
+        $caLink = route('cash-advances.show', $cashAdvance);
+        $notifyUsers = collect([$cashAdvance->user_id]);
+        if ($cashAdvance->atasan_id && $cashAdvance->atasan_id !== $user->id) {
+            $notifyUsers->push($cashAdvance->atasan_id);
+        }
+        $financeIds = User::where('role', 'finance')->where('is_active', true)->pluck('id');
+        $notifyUsers = $notifyUsers->merge($financeIds)->unique()->reject(fn($id) => $id === $user->id);
+
+        foreach ($notifyUsers as $targetUserId) {
+            $recentlyNotified = SystemNotification::where('user_id', $targetUserId)
+                ->where('title', 'Perubahan RAB Cash Advance')
+                ->where('link', $caLink)
+                ->where('created_at', '>=', now()->subMinutes(2))
+                ->exists();
+
+            if (!$recentlyNotified) {
+                SystemNotification::send(
+                    $targetUserId,
+                    'Perubahan RAB Cash Advance',
+                    "RAB pada {$cashAdvance->ca_number} ({$cashAdvance->project_name}) telah diperbarui oleh {$user->name}. Total RAB terkini: Rp " . number_format($approvedTotal, 0, ',', '.') . ".",
+                    'info',
+                    $caLink
+                );
+            }
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Perubahan RAB tersimpan otomatis.',
+                'rab_total' => $approvedTotal,
+                'saved_at' => now()->format('H:i:s'),
+            ]);
+        }
+
+        return back()->with('success', 'Perubahan RAB dan catatan baris berhasil disimpan.');
+    }
+
+    /**
+     * Menghapus satu baris item RAB oleh Atasan atau Direktur.
+     */
+    public function deleteRabItem(Request $request, CashAdvance $cashAdvance, CashAdvanceItem $item): RedirectResponse|JsonResponse
+    {
+        $user = Auth::user();
+
+        if (!$user->canEditRAB($cashAdvance)) {
+            if ($request->expectsJson()) {
+                return response()->json(['message' => 'Akses ditolak: Hanya Atasan yang ditunjuk atau Direktur yang dapat menghapus baris RAB.'], 403);
+            }
+            abort(403, 'Akses ditolak: Hanya Atasan yang ditunjuk atau Direktur yang dapat menghapus baris RAB.');
+        }
+
+        if ($item->cash_advance_id !== $cashAdvance->id) {
+            abort(404);
+        }
+
+        if ($cashAdvance->items()->count() <= 1) {
+            $msg = 'Minimal harus tersisa 1 baris RAB pada pengajuan Cash Advance.';
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $msg], 422);
+            }
+            return back()->with('error', $msg);
+        }
+
+        $oldItem = $item->toArray();
+
+        $approvedTotal = DB::transaction(function () use ($cashAdvance, $item) {
+            $item->delete();
+            $total = (float) $cashAdvance->items()
+                ->where('status', '!=', 'REJECTED')
+                ->sum('subtotal');
+
+            $cashAdvance->update(['approved_amount' => $total]);
+            return $total;
+        });
+
+        AuditLog::record(
+            'CA_RAB_ITEM_DELETED',
+            $cashAdvance,
+            "Baris RAB '{$oldItem['item_name']}' pada CA {$cashAdvance->ca_number} dihapus oleh {$user->name}. Total RAB terkini: Rp " . number_format($approvedTotal, 0, ',', '.'),
+            $oldItem,
+            null
+        );
+
+        $caLink = route('cash-advances.show', $cashAdvance);
+        SystemNotification::send(
+            $cashAdvance->user_id,
+            'Baris RAB Dihapus',
+            "Item RAB '{$oldItem['item_name']}' pada {$cashAdvance->ca_number} telah dihapus oleh {$user->name}. Total RAB terkini: Rp " . number_format($approvedTotal, 0, ',', '.') . ".",
+            'warning',
+            $caLink
+        );
+
+        $finances = User::where('role', 'finance')->where('is_active', true)->where('id', '!=', $user->id)->get();
+        foreach ($finances as $fin) {
+            SystemNotification::send(
+                $fin->id,
+                'Baris RAB Dihapus (Audit)',
+                "Item RAB '{$oldItem['item_name']}' pada {$cashAdvance->ca_number} dihapus oleh {$user->name}.",
+                'info',
+                $caLink
+            );
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Baris RAB berhasil dihapus.',
+                'rab_total' => $approvedTotal,
+            ]);
+        }
+
+        return back()->with('success', "Baris RAB '{$oldItem['item_name']}' berhasil dihapus.");
+    }
+
+    /**
+     * Menyetujui pengajuan Cash Advance oleh Atasan langsung (Tahap 1) atau Direktur (Tahap 2).
      */
     public function approve(Request $request, CashAdvance $cashAdvance): RedirectResponse
     {
@@ -394,53 +685,135 @@ class CashAdvanceController extends Controller
             return back()->with('error', 'Status CA saat ini bukan PENDING_APPROVAL.');
         }
 
-        // 3. Validasi nominal yang disetujui
+        $hasRabItems = $cashAdvance->items()->exists();
+        $rabTotal = $hasRabItems
+            ? (float) $cashAdvance->items()->where('status', '!=', 'REJECTED')->sum('subtotal')
+            : null;
+
+        // 3. Validasi input persetujuan
         $validated = $request->validate([
-            'approved_amount' => ['required', 'numeric', 'min:1000'],
+            'approved_amount' => [$hasRabItems ? 'nullable' : 'required', 'numeric', 'min:1000'],
             'approval_notes' => ['nullable', 'string'],
         ]);
 
+        $finalAmount = $rabTotal !== null
+            ? $rabTotal
+            : (float) ($validated['approved_amount'] ?? $cashAdvance->approved_amount ?? $cashAdvance->requested_amount);
+
+        if ($finalAmount < 1000) {
+            return back()->with('error', 'Total nominal RAB yang disetujui minimal Rp 1.000.');
+        }
+
         $old = $cashAdvance->toArray();
 
-        // 4. Perbarui data persetujuan CA
+        if ($user->canApproveAtasanCA($cashAdvance)) {
+            // Tahap 1: Persetujuan Atasan -> diteruskan ke Direktur
+            $atasanNote = !empty(trim((string) ($validated['approval_notes'] ?? '')))
+                ? trim((string) $validated['approval_notes'])
+                : $cashAdvance->atasan_approval_notes;
+
+            $cashAdvance->update([
+                'approved_amount' => $finalAmount,
+                'atasan_approved_by' => $user->id,
+                'atasan_approved_at' => now(),
+                'atasan_approval_notes' => $atasanNote,
+            ]);
+
+            $cashAdvance->items()->where('status', 'PENDING')->update(['status' => 'APPROVED']);
+
+            AuditLog::record(
+                'CA_APPROVED_ATASAN',
+                $cashAdvance,
+                "CA {$cashAdvance->ca_number} disetujui Tahap 1 oleh Atasan ({$user->name}) sebesar Rp " . number_format($finalAmount, 0, ',', '.') . ". Menunggu persetujuan Direktur.",
+                $old,
+                $cashAdvance->toArray()
+            );
+
+            SystemNotification::send(
+                $cashAdvance->user_id,
+                'CA Disetujui Atasan',
+                "Pengajuan {$cashAdvance->ca_number} telah disetujui oleh Atasan ({$user->name}) sebesar Rp " . number_format($finalAmount, 0, ',', '.') . " dan diteruskan ke Direktur.",
+                'info',
+                route('cash-advances.show', $cashAdvance)
+            );
+
+            $direkturs = User::where('role', 'direktur')->where('is_active', true)->get();
+            foreach ($direkturs as $dir) {
+                SystemNotification::send(
+                    $dir->id,
+                    'Persetujuan Direktur Diperlukan',
+                    "CA {$cashAdvance->ca_number} ({$cashAdvance->user->name}) telah disetujui Atasan ({$user->name}) sebesar Rp " . number_format($finalAmount, 0, ',', '.') . " dan menunggu persetujuan serta transfer dari Direktur.",
+                    'warning',
+                    route('cash-advances.show', $cashAdvance)
+                );
+            }
+
+            $finances = User::where('role', 'finance')->where('is_active', true)->get();
+            foreach ($finances as $fin) {
+                SystemNotification::send(
+                    $fin->id,
+                    'CA Disetujui Atasan (Audit Finance)',
+                    "CA {$cashAdvance->ca_number} ({$cashAdvance->user->name}) telah disetujui Atasan ({$user->name}) sebesar Rp " . number_format($finalAmount, 0, ',', '.') . " dan diteruskan ke Direktur.",
+                    'info',
+                    route('cash-advances.show', $cashAdvance)
+                );
+            }
+
+            return back()->with('success', "Cash Advance {$cashAdvance->ca_number} disetujui oleh Atasan dan diteruskan ke Direktur.");
+        }
+
+        // Tahap 2: Persetujuan Akhir Anggaran oleh Direktur
+        $direkturNote = !empty(trim((string) ($validated['approval_notes'] ?? '')))
+            ? trim((string) $validated['approval_notes'])
+            : $cashAdvance->approval_notes;
+
         $cashAdvance->update([
-            'approved_amount' => $validated['approved_amount'],
+            'approved_amount' => $finalAmount,
             'approved_by' => $user->id,
             'approved_at' => now(),
-            'approval_notes' => $validated['approval_notes'],
+            'approval_notes' => $direkturNote,
         ]);
 
-        // 5. Catat peristiwa persetujuan ke Audit Log
+        $cashAdvance->items()->where('status', 'PENDING')->update(['status' => 'APPROVED']);
+
         AuditLog::record(
             'CA_APPROVED',
             $cashAdvance,
-            "CA {$cashAdvance->ca_number} disetujui sebesar Rp " . number_format($cashAdvance->approved_amount, 0, ',', '.') . " oleh {$user->name}.",
+            "CA {$cashAdvance->ca_number} disetujui sebesar Rp " . number_format($cashAdvance->approved_amount, 0, ',', '.') . " oleh Direktur ({$user->name}).",
             $old,
             $cashAdvance->toArray()
         );
 
-        // 6. Kirim notifikasi konfirmasi ke pemohon
         SystemNotification::send(
             $cashAdvance->user_id,
-            'Pengajuan CA Disetujui',
-            "Pengajuan {$cashAdvance->ca_number} telah disetujui sebesar Rp " . number_format($cashAdvance->approved_amount, 0, ',', '.') . ". Menunggu pencairan oleh Finance.",
+            'Anggaran CA Disetujui Direktur',
+            "Pengajuan {$cashAdvance->ca_number} telah disetujui oleh Direktur sebesar Rp " . number_format($cashAdvance->approved_amount, 0, ',', '.') . ". Menunggu pengiriman bukti transfer dari Direktur.",
             'success',
             route('cash-advances.show', $cashAdvance)
         );
 
-        // 7. Kirim notifikasi ke tim Finance untuk proses pencairan dana
-        $finances = User::where('role', 'finance')->get();
-        foreach ($finances as $fin) {
+        if ($cashAdvance->atasan_id) {
             SystemNotification::send(
-                $fin->id,
-                'CA Siap Dicairkan',
-                "CA {$cashAdvance->ca_number} ({$cashAdvance->user->name}) telah disetujui dan siap dicairkan.",
+                $cashAdvance->atasan_id,
+                'Anggaran CA Bawahan Disetujui Direktur',
+                "CA {$cashAdvance->ca_number} ({$cashAdvance->user->name}) telah disetujui Direktur sebesar Rp " . number_format($cashAdvance->approved_amount, 0, ',', '.') . ".",
                 'info',
                 route('cash-advances.show', $cashAdvance)
             );
         }
 
-        return back()->with('success', "Cash Advance {$cashAdvance->ca_number} berhasil disetujui.");
+        $finances = User::where('role', 'finance')->where('is_active', true)->get();
+        foreach ($finances as $fin) {
+            SystemNotification::send(
+                $fin->id,
+                'Anggaran CA Disetujui Direktur (Audit)',
+                "CA {$cashAdvance->ca_number} ({$cashAdvance->user->name}) telah disetujui Direktur sebesar Rp " . number_format($cashAdvance->approved_amount, 0, ',', '.') . ". Menunggu bukti transfer dari Direktur.",
+                'info',
+                route('cash-advances.show', $cashAdvance)
+            );
+        }
+
+        return back()->with('success', "Cash Advance {$cashAdvance->ca_number} berhasil disetujui. Silakan kirim bukti transfer pencairan dana.");
     }
 
     /**
@@ -492,14 +865,35 @@ class CashAdvanceController extends Controller
             $cashAdvance->toArray()
         );
 
-        // 5. Kirim notifikasi penolakan ke pemohon
+        // 5. Kirim notifikasi penolakan ke pemohon, atasan (jika ada), dan finance
         SystemNotification::send(
             $cashAdvance->user_id,
             'Pengajuan CA Ditolak',
-            "Pengajuan {$cashAdvance->ca_number} ditolak. Alasan: {$validated['rejection_reason']}",
+            "Pengajuan {$cashAdvance->ca_number} ditolak oleh {$user->name}. Alasan: {$validated['rejection_reason']}",
             'danger',
             route('cash-advances.show', $cashAdvance)
         );
+
+        if ($cashAdvance->atasan_id && $cashAdvance->atasan_id !== $user->id) {
+            SystemNotification::send(
+                $cashAdvance->atasan_id,
+                'Pengajuan CA Bawahan Ditolak',
+                "CA {$cashAdvance->ca_number} ({$cashAdvance->user->name}) ditolak oleh {$user->name}. Alasan: {$validated['rejection_reason']}",
+                'danger',
+                route('cash-advances.show', $cashAdvance)
+            );
+        }
+
+        $finances = User::where('role', 'finance')->where('is_active', true)->where('id', '!=', $user->id)->get();
+        foreach ($finances as $fin) {
+            SystemNotification::send(
+                $fin->id,
+                'Pengajuan CA Ditolak (Audit)',
+                "CA {$cashAdvance->ca_number} ({$cashAdvance->user->name}) ditolak oleh {$user->name}.",
+                'warning',
+                route('cash-advances.show', $cashAdvance)
+            );
+        }
 
         return back()->with('info', "Cash Advance {$cashAdvance->ca_number} telah ditolak. Gembok pengajuan pemohon dibuka.");
     }
@@ -523,31 +917,38 @@ class CashAdvanceController extends Controller
     {
         $user = Auth::user();
 
-        // 1. Otorisasi pencairan dana kas
+        // 1. Otorisasi pencairan dana kas (Hanya Direktur; Finance hanya mengecek/audit)
         if (!$user->canDisburseCA($cashAdvance)) {
-            abort(403, 'Akses ditolak: Hanya tim Finance atau Direktur yang berhak mencatat pencairan dana.');
+            abort(403, 'Akses ditolak: Hanya Direktur yang berhak mengirim bukti transfer pencairan dana.');
         }
 
-        // 2. Validasi prasyarat: CA wajib berstatus PENDING_APPROVAL dan sudah ada approval resmi
+        // 2. Validasi prasyarat: CA wajib berstatus PENDING_APPROVAL dan sudah ada approval Direktur
         if ($cashAdvance->status !== 'PENDING_APPROVAL' || !$cashAdvance->approved_by) {
-            return back()->with('error', 'CA harus sudah disetujui sebelum dapat dicairkan.');
+            return back()->with('error', 'CA harus sudah disetujui oleh Direktur sebelum bukti transfer dikirim.');
         }
 
-        // 3. Validasi input bukti transfer
+        // 3. Validasi input bukti transfer & file upload
         $validated = $request->validate([
             'disbursed_at' => ['required', 'date', 'before_or_equal:today'],
             'disbursement_ref' => ['required', 'string', 'max:100'],
+            'disbursement_proof' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
             'disbursement_notes' => ['nullable', 'string'],
         ], [
-            'disbursed_at.required' => 'Tanggal pencairan wajib diisi.',
-            'disbursed_at.before_or_equal' => 'Tanggal pencairan tidak boleh di masa depan.',
-            'disbursement_ref.required' => 'Nomor bukti transfer / voucher bank wajib diisi.',
+            'disbursed_at.required' => 'Tanggal transfer wajib diisi.',
+            'disbursed_at.before_or_equal' => 'Tanggal transfer tidak boleh di masa depan.',
+            'disbursement_ref.required' => 'Nomor referensi transfer wajib diisi.',
+            'disbursement_proof.required' => 'File bukti transfer wajib diunggah.',
+            'disbursement_proof.mimes' => 'Bukti transfer harus berupa JPG, PNG, atau PDF.',
+            'disbursement_proof.max' => 'Ukuran file bukti transfer maksimal 5 MB.',
         ]);
 
-        // 4. Kalkulasi jatuh tempo SLA durasi maksimal CA (default: 60 hari kerja/kalender)
+        // Simpan file bukti transfer
+        $proofPath = $request->file('disbursement_proof')->store('ca_disbursement_proofs', 'public');
+
+        // Pertahankan target tanggal selesai proyek dari kalender pengajuan jika sudah ada
         $maxDays = (int) SystemSetting::get('max_ca_duration_days', 60);
         $disbursedAt = Carbon::parse($validated['disbursed_at']);
-        $dueDate = $disbursedAt->copy()->addDays($maxDays);
+        $dueDate = $cashAdvance->due_date ?? $disbursedAt->copy()->addDays($maxDays);
 
         $old = $cashAdvance->toArray();
 
@@ -557,7 +958,8 @@ class CashAdvanceController extends Controller
             'disbursed_by' => $user->id,
             'disbursed_at' => $disbursedAt,
             'disbursement_ref' => $validated['disbursement_ref'],
-            'disbursement_notes' => $validated['disbursement_notes'],
+            'disbursement_proof' => $proofPath,
+            'disbursement_notes' => $validated['disbursement_notes'] ?? null,
             'due_date' => $dueDate,
         ]);
 
@@ -565,21 +967,44 @@ class CashAdvanceController extends Controller
         AuditLog::record(
             'CA_DISBURSED',
             $cashAdvance,
-            "Pencairan dana CA {$cashAdvance->ca_number} dicatat sebesar Rp " . number_format($cashAdvance->approved_amount, 0, ',', '.') . " (Ref: {$validated['disbursement_ref']}). Durasi {$maxDays} hari berjalan.",
+            "Pencairan & bukti transfer CA {$cashAdvance->ca_number} dikirim oleh Direktur ({$user->name}) sebesar Rp " . number_format($cashAdvance->approved_amount, 0, ',', '.') . " (Ref: {$validated['disbursement_ref']}).",
             $old,
             $cashAdvance->toArray()
         );
 
-        // 7. Berikan notifikasi ke pemohon bahwa dana siap digunakan dan batas waktu berjalan
+        // 7. Kirim notifikasi & bukti transfer ke Karyawan pemohon
         SystemNotification::send(
             $cashAdvance->user_id,
-            'Dana CA Telah Cair - Saldo Aktif',
-            "Dana {$cashAdvance->ca_number} telah cair sebesar Rp " . number_format($cashAdvance->approved_amount, 0, ',', '.') . ". Hitung mundur durasi telah dimulai sampai " . $dueDate->format('d M Y') . ". Silakan catat pengeluaran secara real-time.",
+            'Bukti Transfer CA Dikirim Direktur',
+            "Dana {$cashAdvance->ca_number} telah ditransfer sebesar Rp " . number_format($cashAdvance->approved_amount, 0, ',', '.') . " (Ref: {$validated['disbursement_ref']}). Bukti transfer telah tersedia pada halaman detail CA. Target selesai proyek: " . $dueDate->format('d M Y') . ".",
             'success',
             route('cash-advances.show', $cashAdvance)
         );
 
-        return back()->with('success', "Pencairan dana berhasil dicatat. Status CA kini ACTIVE dan saldo dapat digunakan.");
+        // 8. Kirim notifikasi & bukti transfer ke Atasan yang ditunjuk
+        if ($cashAdvance->atasan_id && $cashAdvance->atasan_id !== $cashAdvance->user_id) {
+            SystemNotification::send(
+                $cashAdvance->atasan_id,
+                'Bukti Transfer CA Bawahan Dikirim',
+                "Direktur telah mentransfer dana CA {$cashAdvance->ca_number} ({$cashAdvance->user->name}) sebesar Rp " . number_format($cashAdvance->approved_amount, 0, ',', '.') . " (Ref: {$validated['disbursement_ref']}). Bukti transfer dapat dilihat pada detail CA.",
+                'info',
+                route('cash-advances.show', $cashAdvance)
+            );
+        }
+
+        // 9. Kirim notifikasi ke tim Finance untuk pencatatan & audit
+        $finances = User::where('role', 'finance')->where('is_active', true)->get();
+        foreach ($finances as $fin) {
+            SystemNotification::send(
+                $fin->id,
+                'Bukti Transfer CA Dikirim Direktur (Audit)',
+                "Direktur telah mengirim bukti transfer CA {$cashAdvance->ca_number} ({$cashAdvance->user->name}) sebesar Rp " . number_format($cashAdvance->approved_amount, 0, ',', '.') . " (Ref: {$validated['disbursement_ref']}).",
+                'info',
+                route('cash-advances.show', $cashAdvance)
+            );
+        }
+
+        return back()->with('success', "Bukti transfer berhasil dikirim ke karyawan dan atasannya. Status CA kini ACTIVE.");
     }
 
     /**
@@ -918,8 +1343,8 @@ class CashAdvanceController extends Controller
             return;
         }
 
-        // 4. Atasan berhak melihat dokumen bawahan langsungnya
-        if ($user->isAtasan() && $ca->user && $ca->user->manager_id === $user->id) {
+        // 4. Atasan berhak melihat dokumen bawahan langsungnya atau yang memilihnya sebagai Atasan
+        if ($user->isAtasan() && ($ca->atasan_id === $user->id || ($ca->user && $ca->user->manager_id === $user->id))) {
             return;
         }
 

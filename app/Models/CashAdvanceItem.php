@@ -16,20 +16,33 @@ class CashAdvanceItem extends Model
         'category',
         'item_name',
         'quantity',
+        'original_quantity',
         'unit',
         'unit_price',
+        'original_unit_price',
         'subtotal',
+        'original_subtotal',
         'notes',
+        'reviewer_notes',
         'status',
+        'updated_by',
     ];
 
     protected function casts(): array
     {
         return [
             'quantity' => 'decimal:2',
+            'original_quantity' => 'decimal:2',
             'unit_price' => 'decimal:2',
+            'original_unit_price' => 'decimal:2',
             'subtotal' => 'decimal:2',
+            'original_subtotal' => 'decimal:2',
         ];
+    }
+
+    public function updater()
+    {
+        return $this->belongsTo(User::class, 'updated_by');
     }
 
     public function cashAdvance()

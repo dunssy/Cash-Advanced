@@ -39,6 +39,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/cash-advances', [CashAdvanceController::class, 'store'])->name('cash-advances.store');
     Route::post('/cash-advances/ckeditor-upload', [CashAdvanceController::class, 'uploadEditorImage'])->name('cash-advances.ckeditor-upload');
     Route::get('/cash-advances/{cashAdvance}', [CashAdvanceController::class, 'show'])->name('cash-advances.show');
+    Route::put('/cash-advances/{cashAdvance}/rab', [CashAdvanceController::class, 'updateRab'])->name('cash-advances.rab.update');
+    Route::delete('/cash-advances/{cashAdvance}/rab/{item}', [CashAdvanceController::class, 'deleteRabItem'])->name('cash-advances.rab.destroy');
     Route::post('/cash-advances/{cashAdvance}/approve', [CashAdvanceController::class, 'approve'])->name('cash-advances.approve');
     Route::post('/cash-advances/{cashAdvance}/reject', [CashAdvanceController::class, 'reject'])->name('cash-advances.reject');
     Route::post('/cash-advances/{cashAdvance}/disburse', [CashAdvanceController::class, 'disburse'])->name('cash-advances.disburse');

@@ -50,6 +50,7 @@ class CashAdvance extends Model
     protected $fillable = [
         'ca_number',
         'user_id',
+        'atasan_id',
         'project_name',
         'project_code',
         'category',
@@ -62,12 +63,16 @@ class CashAdvance extends Model
         'approved_by',
         'approved_at',
         'approval_notes',
+        'atasan_approved_by',
+        'atasan_approved_at',
+        'atasan_approval_notes',
         'rejected_by',
         'rejected_at',
         'rejection_reason',
         'disbursed_by',
         'disbursed_at',
         'disbursement_ref',
+        'disbursement_proof',
         'disbursement_notes',
         'due_date',
         'is_unlocked',
@@ -92,6 +97,7 @@ class CashAdvance extends Model
             'approved_amount' => 'decimal:2',
             'settlement_refund_amount' => 'decimal:2',
             'approved_at' => 'datetime',
+            'atasan_approved_at' => 'datetime',
             'rejected_at' => 'datetime',
             'disbursed_at' => 'datetime',
             'due_date' => 'datetime',
@@ -106,6 +112,16 @@ class CashAdvance extends Model
     public function user()
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function atasan()
+    {
+        return $this->belongsTo(User::class, 'atasan_id');
+    }
+
+    public function atasanApprover()
+    {
+        return $this->belongsTo(User::class, 'atasan_approved_by');
     }
 
     public function approver()
@@ -358,6 +374,22 @@ class CashAdvance extends Model
         }
 
         return asset('storage/' . ltrim($this->attachment_path, '/'));
+    }
+
+    public function getDisbursementProofUrlAttribute(): ?string
+    {
+        if (empty($this->disbursement_proof)) {
+            return null;
+        }
+
+        return asset('storage/' . ltrim($this->disbursement_proof, '/'));
+    }
+
+    public function getRabTotalAttribute(): float
+    {
+        return (float) $this->items()
+            ->where('status', '!=', 'REJECTED')
+            ->sum('subtotal');
     }
 
     public function getPurposePlainAttribute(): string

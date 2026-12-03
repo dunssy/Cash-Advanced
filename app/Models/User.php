@@ -238,33 +238,61 @@ class User extends Authenticatable
             ->first();
     }
 
-    // Pemisahan tugas: Who can approve CA
+    // Pemisahan tugas: Who can approve CA (Atasan tahap 1, Direktur tahap 2)
+    public function canApproveAtasanCA(CashAdvance $ca): bool
+    {
+        if ($this->id === $ca->user_id || !$this->isAtasan()) {
+            return false;
+        }
+
+        if (!$ca->user->isKaryawan() || $ca->atasan_approved_by !== null || $ca->approved_by !== null) {
+            return false;
+        }
+
+        return $ca->atasan_id
+            ? $ca->atasan_id === $this->id
+            : $ca->user->manager_id === $this->id;
+    }
+
+    public function canApproveDirekturCA(CashAdvance $ca): bool
+    {
+        if ($this->id === $ca->user_id || !$this->isDirektur() || $ca->approved_by !== null) {
+            return false;
+        }
+
+        if ($ca->user->isAtasan() || $ca->user->isFinance()) {
+            return true;
+        }
+
+        return $ca->atasan_approved_by !== null;
+    }
+
     public function canApproveCA(CashAdvance $ca): bool
     {
-        // Pengguna tidak bisa menyetujui CA miliknya sendiri, apa pun rolenya
-        if ($this->id === $ca->user_id) {
+        return $this->canApproveAtasanCA($ca) || $this->canApproveDirekturCA($ca);
+    }
+
+    // Hanya Atasan yang dipilih & Direktur yang berhak mengubah RAB karyawan sebelum disetujui Direktur
+    public function canEditRAB(CashAdvance $ca): bool
+    {
+        if ($this->id === $ca->user_id || $ca->status !== 'PENDING_APPROVAL' || $ca->approved_by !== null) {
             return false;
         }
 
-        // Super Admin tidak boleh menyetujui
-        if ($this->isSuperAdmin()) {
-            return false;
-        }
-
-        // Bila pemohon adalah Atasan atau Finance, approval naik ke Direktur
-        if ($ca->user->isAtasan() || $ca->user->isFinance()) {
-            return $this->isDirektur();
-        }
-
-        // Pemohon adalah Karyawan biasa: Atasan langsung (atau Direktur)
         if ($this->isDirektur()) {
             return true;
         }
 
-        return $this->isAtasan() && $ca->user->manager_id === $this->id;
+        if ($this->isAtasan() && $ca->atasan_approved_by === null) {
+            return $ca->atasan_id
+                ? $ca->atasan_id === $this->id
+                : $ca->user->manager_id === $this->id;
+        }
+
+        return false;
     }
 
-    // Who can verify receipts & close CA
+    // Who can verify receipts & close CA (Finance audit & Direktur)
     public function canVerifyAndCloseCA(CashAdvance $ca): bool
     {
         // Pengguna tidak bisa memverifikasi CA miliknya sendiri
@@ -281,22 +309,17 @@ class User extends Authenticatable
             return $this->isDirektur();
         }
 
-        // Untuk pemohon selain Finance: dilakukan Finance atau Direktur
+        // Untuk pemohon selain Finance: dilakukan Finance (audit) atau Direktur
         return $this->isFinance() || $this->isDirektur();
     }
 
-    // Who can record disbursement (Finance & Direktur)
+    // Who can record disbursement & send transfer proof (Hanya Direktur; Finance hanya mengecek/audit)
     public function canDisburseCA(CashAdvance $ca): bool
     {
-        // Pengguna tidak bisa mencairkan CA miliknya sendiri
-        if ($this->id === $ca->user_id) {
+        if ($this->id === $ca->user_id || $this->isSuperAdmin()) {
             return false;
         }
 
-        if ($this->isSuperAdmin()) {
-            return false;
-        }
-
-        return $this->isFinance() || $this->isDirektur();
+        return $this->isDirektur();
     }
 }
