@@ -1,0 +1,15 @@
+{
+  "name": "technodrives-wa-bot",
+  "version": "1.0.0",
+  "description": "Free self-hosted WhatsApp Notification Bot for PT Technodrives Cash Advance",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "@whiskeysockets/baileys": "^6.7.9",
+    "express": "^4.21.1",
+    "pino": "^9.5.0",
+    "qrcode-terminal": "^0.12.0"
+  }
+}
