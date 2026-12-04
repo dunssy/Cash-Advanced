@@ -9,10 +9,10 @@
     <!-- Toolbar Filter Bulan/Tahun & Tombol Aksi Dokumen -->
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 no-print">
         <!-- Form Filter Bulan & Tahun (Tanpa Background) -->
-        <form action="{{ route('reports.rekap-bulanan') }}" method="GET" class="grid grid-cols-2 sm:flex sm:items-center gap-2.5 sm:gap-3 w-full sm:w-auto">
+        <form action="{{ route('reports.rekap-bulanan') }}" method="GET" class="grid grid-cols-1 sm:flex sm:items-center gap-2.5 sm:gap-3 w-full sm:w-auto">
             <div class="flex items-center gap-2">
                 <label for="filter_month" class="text-xs font-head font-bold text-[#050A1E] uppercase tracking-wider mb-0 whitespace-nowrap">Bulan:</label>
-                <select id="filter_month" name="month" onchange="this.form.submit()" class="w-full sm:w-auto input-commerce text-xs py-1.5 px-3 font-sans bg-white cursor-pointer hover:border-slate-400 focus:border-[#FF3C00] shadow-2xs">
+                <select id="filter_month" name="month" onchange="this.form.submit()" class="w-full sm:w-auto input-commerce text-xs py-1.5 px-3 font-sans bg-white cursor-pointer hover:border-slate-400 focus:border-[#FF3C00] shadow-sm">
                     @for($m = 1; $m <= 12; $m++)
                         <option value="{{ $m }}" {{ (int)$month === $m ? 'selected' : '' }}>
                             {{ \Carbon\Carbon::create(null, $m, 1)->translatedFormat('F') }}
@@ -23,7 +23,7 @@
 
             <div class="flex items-center gap-2">
                 <label for="filter_year" class="text-xs font-head font-bold text-[#050A1E] uppercase tracking-wider mb-0 whitespace-nowrap">Tahun:</label>
-                <select id="filter_year" name="year" onchange="this.form.submit()" class="w-full sm:w-auto input-commerce text-xs py-1.5 px-3 font-mono bg-white cursor-pointer hover:border-slate-400 focus:border-[#FF3C00] shadow-2xs">
+                <select id="filter_year" name="year" onchange="this.form.submit()" class="w-full sm:w-auto input-commerce text-xs py-1.5 px-3 font-mono bg-white cursor-pointer hover:border-slate-400 focus:border-[#FF3C00] shadow-sm">
                     @for($y = date('Y'); $y >= date('Y') - 3; $y--)
                         <option value="{{ $y }}" {{ (int)$year === $y ? 'selected' : '' }}>{{ $y }}</option>
                     @endfor
@@ -55,34 +55,31 @@
             </div>
             <div class="text-left sm:text-right print:text-right text-xs font-mono border-t border-slate-200 sm:border-t-0 pt-2 sm:pt-0">
                 <span class="font-bold text-retail-ink block text-sm">Periode: {{ \Carbon\Carbon::create(null, (int)$month, 1)->translatedFormat('F') }} {{ $year }}</span>
-                <span class="text-xs text-slate-400 block mt-0.5">Total Dokumen: {{ $cas->count() }} CA</span>
+                <span class="text-xs text-slate-600 block mt-0.5">Total Dokumen: {{ $cas->count() }} CA</span>
             </div>
         </div>
 
         <!-- Metric Summary -->
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 mb-6 font-mono">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 mb-6 font-mono">
             <div class="bg-slate-50 p-3 sm:p-3.5 rounded-xl border border-slate-200">
                 <span class="text-[11px] sm:text-xs text-slate-500 uppercase font-bold font-sans block">Total Dana Dicairkan</span>
                 <span class="text-xs sm:text-base font-bold text-slate-900 block mt-1">Rp {{ number_format($totalDana, 0, ',', '.') }}</span>
-                <span class="text-[11px] sm:text-xs text-slate-400 block mt-0.5">CA: {{ number_format($totalCAInitial, 0, ',', '.') }}</span>
+                <span class="text-[11px] sm:text-xs text-slate-600 block mt-0.5">CA: {{ number_format($totalCAInitial, 0, ',', '.') }}</span>
             </div>
 
             <div class="bg-slate-50 p-3 sm:p-3.5 rounded-xl border border-slate-200">
                 <span class="text-[11px] sm:text-xs text-slate-500 uppercase font-bold font-sans block">Biaya Valid (Pajak)</span>
                 <span class="text-xs sm:text-base font-bold text-emerald-700 block mt-1">Rp {{ number_format($totalValidExpense, 0, ',', '.') }}</span>
-                <span class="text-[11px] sm:text-xs text-slate-400 block mt-0.5">Struk lengkap & sah</span>
             </div>
 
             <div class="bg-slate-50 p-3 sm:p-3.5 rounded-xl border border-slate-200">
                 <span class="text-[11px] sm:text-xs text-slate-500 uppercase font-bold font-sans block">Total Sisa Dana Di-Refund</span>
                 <span class="text-xs sm:text-base font-bold text-purple-700 block mt-1">Rp {{ number_format($totalRefund, 0, ',', '.') }}</span>
-                <span class="text-[11px] sm:text-xs text-slate-400 block mt-0.5">Masuk rekening kantor</span>
             </div>
 
             <div class="bg-slate-50 p-3 sm:p-3.5 rounded-xl border border-slate-200">
                 <span class="text-[11px] sm:text-xs text-slate-500 uppercase font-bold font-sans block">Belum Selesai</span>
                 <span class="text-xs sm:text-base font-bold text-amber-800 block mt-1">{{ $cas->whereNotIn('status', ['CLOSED', 'REJECTED'])->count() }} Dokumen</span>
-                <span class="text-[11px] sm:text-xs text-slate-400 block mt-0.5 font-sans">Sedang berjalan</span>
             </div>
         </div>
 
@@ -195,7 +192,16 @@
                     <div class="p-3.5 bg-white space-y-2">
                         <div class="flex items-center justify-between gap-2">
                             <span class="font-mono font-bold text-xs text-retail-ink">{{ $c->ca_number }}</span>
-                            <span class="badge-retail text-[11px]">{{ $c->status }}</span>
+                            <span class="badge-retail text-xs">{{ match($c->status) {
+                                'DRAFT' => 'Draf',
+                                'PENDING_APPROVAL' => 'Menunggu Persetujuan',
+                                'ACTIVE' => 'Aktif',
+                                'NEED_SETTLEMENT' => 'Perlu Settlement',
+                                'PENDING_VERIFICATION' => 'Menunggu Verifikasi',
+                                'CLOSED' => 'Selesai (Closed)',
+                                'REJECTED' => 'Ditolak',
+                                default => $c->status,
+                            } }}</span>
                         </div>
                         <div>
                             <p class="font-bold text-slate-900 text-xs leading-snug">{{ $c->project_name }}</p>
@@ -203,25 +209,25 @@
                         </div>
                         <div class="grid grid-cols-2 gap-2 text-xs bg-slate-50 p-2.5 rounded-xl border border-slate-100 font-mono">
                             <div>
-                                <span class="text-[11px] text-slate-400 font-sans block">CA Awal</span>
+                                <span class="text-xs text-slate-500 font-sans block">CA Awal</span>
                                 <span class="text-slate-800 font-semibold">Rp {{ number_format($c->approved_amount ?: $c->requested_amount, 0, ',', '.') }}</span>
                             </div>
                             <div>
-                                <span class="text-[11px] text-slate-400 font-sans block">Top-Up</span>
-                                <span class="text-emerald-700 font-semibold">+Rp {{ number_format($c->disbursed_topups_total, 0, ',', '.') }}</span>
+                                <span class="text-[11px] text-slate-600 font-sans block">Top-Up</span>
+                                <span class="text-emerald-700 font-semibold">Rp {{ number_format($c->disbursed_topups_total, 0, ',', '.') }}</span>
                             </div>
                             <div>
-                                <span class="text-[11px] text-slate-400 font-sans block">Biaya Valid</span>
+                                <span class="text-[11px] text-slate-600 font-sans block">Biaya Valid</span>
                                 <span class="text-slate-900 font-bold">Rp {{ number_format($c->valid_expenses_total, 0, ',', '.') }}</span>
                             </div>
                             <div>
-                                <span class="text-[11px] text-slate-400 font-sans block">Refund Sisa</span>
+                                <span class="text-[11px] text-slate-600 font-sans block">Refund Sisa</span>
                                 <span class="text-purple-700 font-semibold">Rp {{ number_format($c->settlement_refund_amount, 0, ',', '.') }}</span>
                             </div>
                         </div>
                     </div>
                 @empty
-                    <div class="py-6 text-center text-slate-400 text-xs">Tidak ada transaksi Cash Advance pada periode bulan ini.</div>
+                    <div class="py-6 text-center text-slate-600 text-xs">Tidak ada transaksi Cash Advance pada periode bulan ini.</div>
                 @endforelse
             </div>
 
@@ -230,33 +236,52 @@
                 <table class="w-full text-left text-xs font-mono min-w-[700px] table-technodrives">
                     <thead>
                         <tr>
-                            <th class="px-3 py-2.5">No. CA</th>
-                            <th class="px-3 py-2.5">Karyawan</th>
-                            <th class="px-3 py-2.5">Proyek</th>
-                            <th class="px-3 py-2.5 text-center">Status</th>
-                            <th class="px-3 py-2.5 text-right">CA Awal</th>
-                            <th class="px-3 py-2.5 text-right">Top-Up</th>
-                            <th class="px-3 py-2.5 text-right">Biaya Valid</th>
-                            <th class="px-3 py-2.5 text-right">Refund Sisa</th>
+                            <th class="px-3.5 py-2.5 whitespace-nowrap">No. CA</th>
+                            <th class="px-3.5 py-2.5 whitespace-nowrap">Karyawan</th>
+                            <th class="px-3.5 py-2.5 min-w-[160px]">Proyek</th>
+                            <th class="px-3.5 py-2.5 text-center whitespace-nowrap">Status</th>
+                            <th class="px-3.5 py-2.5 text-right whitespace-nowrap">CA Awal</th>
+                            <th class="px-3.5 py-2.5 text-right whitespace-nowrap">Top-Up</th>
+                            <th class="px-3.5 py-2.5 text-right whitespace-nowrap">Biaya Valid</th>
+                            <th class="px-3.5 py-2.5 text-right whitespace-nowrap">Refund Sisa</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
                         @forelse($cas as $c)
+                            @php
+                                $statusText = match($c->status) {
+                                    'DRAFT' => 'Draf',
+                                    'PENDING_APPROVAL' => $c->approved_by ? 'Menunggu Pencairan' : 'Menunggu Persetujuan',
+                                    'ACTIVE' => 'Aktif',
+                                    'NEED_SETTLEMENT' => 'Perlu Settlement',
+                                    'PENDING_VERIFICATION' => 'Verifikasi Akhir',
+                                    'CLOSED' => 'Selesai',
+                                    'REJECTED' => 'Ditolak',
+                                    default => $c->status,
+                                };
+                                $statusBadgeClass = match($c->status) {
+                                    'CLOSED' => 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                                    'ACTIVE' => 'bg-sky-50 text-sky-700 border-sky-200',
+                                    'NEED_SETTLEMENT', 'PENDING_VERIFICATION' => 'bg-amber-50 text-amber-800 border-amber-200',
+                                    'REJECTED' => 'bg-rose-50 text-rose-700 border-rose-200',
+                                    default => 'bg-slate-100 text-slate-700 border-slate-200',
+                                };
+                            @endphp
                             <tr class="hover:bg-slate-50">
-                                <td class="px-3 py-2 font-bold text-retail-ink">{{ $c->ca_number }}</td>
-                                <td class="px-3 py-2 font-sans">{{ $c->user->name }}</td>
-                                <td class="px-3 py-2 font-sans">{{ $c->project_name }}</td>
-                                <td class="px-3 py-2 text-center">
-                                    <span class="badge-retail text-xs">{{ $c->status }}</span>
+                                <td class="px-3.5 py-2.5 font-bold text-retail-ink whitespace-nowrap">{{ $c->ca_number }}</td>
+                                <td class="px-3.5 py-2.5 font-sans whitespace-nowrap">{{ $c->user->name }}</td>
+                                <td class="px-3.5 py-2.5 font-sans">{{ $c->project_name }}</td>
+                                <td class="px-3.5 py-2.5 text-center whitespace-nowrap">
+                                    <span class="badge-retail text-[11px] font-semibold {{ $statusBadgeClass }}">{{ $statusText }}</span>
                                 </td>
-                                <td class="px-3 py-2 text-right">Rp {{ number_format($c->approved_amount ?: $c->requested_amount, 0, ',', '.') }}</td>
-                                <td class="px-3 py-2 text-right text-emerald-700">+Rp {{ number_format($c->disbursed_topups_total, 0, ',', '.') }}</td>
-                                <td class="px-3 py-2 text-right font-bold text-slate-800">Rp {{ number_format($c->valid_expenses_total, 0, ',', '.') }}</td>
-                                <td class="px-3 py-2 text-right text-purple-700">Rp {{ number_format($c->settlement_refund_amount, 0, ',', '.') }}</td>
+                                <td class="px-3.5 py-2.5 text-right whitespace-nowrap">Rp {{ number_format($c->approved_amount ?: $c->requested_amount, 0, ',', '.') }}</td>
+                                <td class="px-3.5 py-2.5 text-right text-emerald-700 whitespace-nowrap">Rp {{ number_format($c->disbursed_topups_total, 0, ',', '.') }}</td>
+                                <td class="px-3.5 py-2.5 text-right font-bold text-slate-800 whitespace-nowrap">Rp {{ number_format($c->valid_expenses_total, 0, ',', '.') }}</td>
+                                <td class="px-3.5 py-2.5 text-right text-purple-700 whitespace-nowrap">Rp {{ number_format($c->settlement_refund_amount, 0, ',', '.') }}</td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="8" class="py-6 text-center text-slate-400 font-sans">Tidak ada transaksi Cash Advance pada periode bulan ini.</td>
+                                <td colspan="8" class="py-6 text-center text-slate-600 font-sans">Tidak ada transaksi Cash Advance pada periode bulan ini.</td>
                             </tr>
                         @endforelse
                     </tbody>

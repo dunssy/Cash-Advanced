@@ -1,20 +1,14 @@
 <!--begin::Header-->
-<nav class="app-header navbar navbar-expand bg-white border-bottom shadow-xs no-print">
+<nav class="app-header navbar navbar-expand bg-white border-bottom shadow-xs no-print" aria-label="Navigasi atas">
     <!--begin::Container-->
     <div class="container-fluid">
         <!--begin::Start Navbar Links (Sidebar Toggle & Title)-->
         <ul class="navbar-nav align-items-center">
             <li class="nav-item">
-                <a class="nav-link text-dark py-1 px-2" data-lte-toggle="sidebar" href="#" role="button" title="Menu Navigasi">
-                    <i class="bi bi-list fs-4"></i>
+                <a class="nav-link text-dark px-2.5 min-w-[44px] min-h-[44px] d-inline-flex align-items-center justify-content-center gap-1.5" data-lte-toggle="sidebar" href="#" role="button" title="Menu Navigasi" aria-label="Menu Navigasi">
+                    <i class="bi bi-list fs-4" aria-hidden="true"></i>
+                    <span class="d-md-none small fw-semibold font-head text-[#050A1E]">Menu</span>
                 </a>
-            </li>
-            <li class="nav-item d-none d-md-flex align-items-center ms-2">
-                <span class="navbar-text small text-secondary">
-                    <strong class="text-dark font-head">Cash Advance & Settlement</strong>
-                    <span class="mx-1.5">&bull;</span>
-                    <span class="fw-bold" style="color: #FF3C00;">PT. Technodrives Indonesia</span>
-                </span>
             </li>
         </ul>
         <!--end::Start Navbar Links-->
@@ -27,21 +21,21 @@
 
             <!-- Notifications Dropdown -->
             <li class="nav-item dropdown me-2">
-                <a class="nav-link position-relative text-dark py-1 px-2" data-bs-toggle="dropdown" href="#" role="button" aria-expanded="false" title="Pusat Notifikasi">
-                    <i class="bi bi-bell fs-5"></i>
+                <a class="nav-link position-relative text-dark min-w-[44px] min-h-[44px] d-inline-flex align-items-center justify-content-center px-2" data-bs-toggle="dropdown" href="#" role="button" aria-expanded="false" title="Pusat Notifikasi" aria-label="Pusat Notifikasi">
+                    <i class="bi bi-bell fs-5" aria-hidden="true"></i>
                     @if($unreadCount > 0)
-                        <span class="position-absolute top-1 start-100 translate-middle badge rounded-pill bg-danger" style="font-size: 11px;">
+                        <span class="position-absolute top-1 start-100 translate-middle badge rounded-2 bg-danger" style="font-size: 11px;">
                             {{ $unreadCount > 9 ? '9+' : $unreadCount }}
                         </span>
                     @endif
                 </a>
-                <div class="dropdown-menu dropdown-menu-lg dropdown-menu-end shadow-lg border-0 rounded-3 p-0 mt-2">
+                <div class="dropdown-menu dropdown-menu-lg dropdown-menu-end shadow-sm border border-slate-200 rounded-3 p-0 mt-2">
                     <div class="px-3 py-2.5 bg-light border-bottom d-flex align-items-center justify-content-between rounded-top-3">
                         <span class="fw-bold text-dark small text-uppercase">Notifikasi ({{ $unreadCount }})</span>
                         @if($unreadCount > 0)
                             <form action="{{ route('notifications.read-all') }}" method="POST" class="m-0">
                                 @csrf
-                                <button type="submit" class="btn btn-link p-0 text-decoration-none small fw-semibold" style="color: #FF3C00; font-size: 12px;">
+                                <button type="submit" class="btn btn-link py-2 px-1 text-decoration-none small fw-semibold" style="color: #FF3C00; font-size: 12px;">
                                     Tandai semua dibaca
                                 </button>
                             </form>
@@ -58,7 +52,7 @@
                                 @if($notif->link)
                                     <form action="{{ route('notifications.read', $notif) }}" method="POST" class="m-0 mt-1">
                                         @csrf
-                                        <button type="submit" class="btn btn-link p-0 text-decoration-none small fw-semibold d-inline-flex align-items-center gap-1" style="color: #FF3C00; font-size: 12px;">
+                                        <button type="submit" class="btn btn-link py-2 px-1 text-decoration-none small fw-semibold d-inline-flex align-items-center gap-1" style="color: #FF3C00; font-size: 12px;">
                                             <span>Lihat detail</span>
                                             <i class="bi bi-arrow-right"></i>
                                         </button>
@@ -82,7 +76,7 @@
 
             <!-- User Menu Dropdown -->
             <li class="nav-item dropdown user-menu">
-                <a href="#" class="nav-link dropdown-toggle d-flex align-items-center gap-2 py-1 px-2" data-bs-toggle="dropdown" aria-expanded="false">
+                <a href="#" class="nav-link dropdown-toggle d-flex align-items-center gap-2 py-1 px-2 min-h-[44px] min-w-[44px]" data-bs-toggle="dropdown" aria-expanded="false">
                     @if(auth()->user()->avatar_url)
                         <img src="{{ auth()->user()->avatar_url }}" class="rounded-circle border" style="width: 32px; height: 32px; object-fit: cover;" alt="{{ auth()->user()->name }}">
                     @else
@@ -97,7 +91,7 @@
                         </span>
                     </div>
                 </a>
-                <ul class="dropdown-menu dropdown-menu-lg dropdown-menu-end shadow-lg border-0 rounded-3 p-0 mt-2">
+                <ul class="dropdown-menu dropdown-menu-lg dropdown-menu-end shadow-sm border border-slate-200 rounded-3 p-0 mt-2">
                     <!-- User Header -->
                     <li class="p-3 bg-light border-bottom text-center rounded-top-3">
                         @if(auth()->user()->avatar_url)
@@ -108,15 +102,13 @@
                             </div>
                         @endif
                         <h6 class="mb-0 fw-bold text-dark font-head">{{ auth()->user()->name }}</h6>
-                        <small class="text-muted d-block font-mono" style="font-size: 12px;">{{ auth()->user()->email }}</small>
-                        <div class="mt-2 d-flex flex-wrap justify-content-center gap-1">
-                            <span class="badge {{ auth()->user()->isDirektur() ? 'text-bg-warning text-dark' : (auth()->user()->isFinance() ? 'text-bg-primary' : 'text-bg-dark') }}" style="font-size: 11px; text-transform: uppercase;">
-                                {{ auth()->user()->role }}
-                            </span>
-                            @foreach(auth()->user()->departments as $dept)
-                                <span class="badge bg-secondary-subtle text-secondary-emphasis" style="font-size: 11px;"># {{ $dept }}</span>
-                            @endforeach
-                        </div>
+                        <small class="text-muted d-block" style="font-size: 12px;">{{ auth()->user()->email }}</small>
+                        <small class="d-block mt-1 fw-semibold text-uppercase text-secondary" style="font-size: 11px;">
+                            {{ auth()->user()->role }}
+                            @if(!empty(auth()->user()->departments))
+                                &bull; {{ implode(', ', auth()->user()->departments) }}
+                            @endif
+                        </small>
                     </li>
                     <!-- User Body / Links -->
                     <li class="p-2">

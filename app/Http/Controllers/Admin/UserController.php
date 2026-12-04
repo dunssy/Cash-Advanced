@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /**
  * Class UserController
@@ -24,8 +25,6 @@ use Illuminate\View\View;
  * - Mendaftarkan karyawan baru dengan penetapan atasan langsung (manager_id) dan rekening bank operasional.
  * - Memperbarui informasi personal, mutasi departemen, rotasi atasan, hingga status keaktifan akun.
  * - Mencatat setiap tindakan penambahan atau perubahan profil ke dalam Audit Log untuk akuntabilitas.
- *
- * @package App\Http\Controllers\Admin
  */
 class UserController extends Controller
 {
@@ -35,8 +34,7 @@ class UserController extends Controller
      * Mendukung pemfilteran berdasarkan peran (role) dan pencarian kata kunci (search)
      * yang mencakup nama, email, serta departemen pengguna, dilengkapi dengan paginasi.
      *
-     * @param  \Illuminate\Http\Request  $request Objek HTTP Request yang memuat parameter filter/pencarian.
-     * @return \Illuminate\View\View
+     * @param  Request  $request  Objek HTTP Request yang memuat parameter filter/pencarian.
      */
     public function index(Request $request): View
     {
@@ -56,8 +54,8 @@ class UserController extends Controller
             $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%")
-                  ->orWhere('department', 'like', "%{$search}%");
+                    ->orWhere('email', 'like', "%{$search}%")
+                    ->orWhere('department', 'like', "%{$search}%");
             });
         }
 
@@ -73,8 +71,6 @@ class UserController extends Controller
      *
      * Mengambil daftar user yang memiliki peran 'atasan' atau 'direktur'
      * untuk dijadikan pilihan atasan langsung bagi akun baru yang akan dibuat.
-     *
-     * @return \Illuminate\View\View
      */
     public function create(): View
     {
@@ -98,8 +94,7 @@ class UserController extends Controller
      * 4. Merekam aktivitas penambahan user ke tabel AuditLog.
      * 5. Mengalihkan kembali ke daftar user dengan notifikasi sukses.
      *
-     * @param  \Illuminate\Http\Request  $request Objek HTTP Request dari form tambah user.
-     * @return \Illuminate\Http\RedirectResponse
+     * @param  Request  $request  Objek HTTP Request dari form tambah user.
      */
     public function store(Request $request): RedirectResponse
     {
@@ -113,6 +108,8 @@ class UserController extends Controller
             'password' => ['required', 'string', 'min:6'],
             'role' => ['required', 'in:karyawan,atasan,finance,direktur,super_admin'],
             'manager_id' => ['nullable', 'exists:users,id'],
+            'manager_ids' => ['nullable', 'array'],
+            'manager_ids.*' => ['integer', 'exists:users,id'],
             'department' => ['nullable'],
             'departments' => ['nullable'],
             'phone' => ['nullable', 'string', 'max:20'],
@@ -121,25 +118,25 @@ class UserController extends Controller
             'bank_account_holder' => ['nullable', 'string', 'max:100'],
             'avatar' => ['nullable', 'image', 'mimes:jpeg,jpg,png,webp', 'max:5120'],
         ],
-        // Pesan kesalahan kustom berbahasa Indonesia saat validasi gagal
-        [
-            'name.required' => 'Nama wajib diisi.',
-            'email.required' => 'Email wajib diisi.',
-            'email.email' => 'Format email tidak valid.',
-            'email.unique' => 'Email sudah digunakan.',
-            'password.required' => 'Password wajib diisi.',
-            'password.min' => 'Password minimal 6 karakter.',
-            'role.required' => 'Role wajib dipilih.',
-            'role.in' => 'Role tidak valid.',
-            'manager_id.exists' => 'Atasan tidak valid.',
-            'department.max' => 'Nama departemen maksimal 100 karakter.',
-            'phone.max' => 'Nomor telepon maksimal 20 karakter.',
-            'bank_name.max' => 'Nama bank maksimal 50 karakter.',
-            'bank_account_number.max' => 'Nomor rekening bank maksimal 50 karakter.',
-            'bank_account_holder.max' => 'Nama pemilik rekening bank maksimal 100 karakter.',
-            'avatar.image' => 'File avatar harus berupa gambar.',
-            'avatar.max' => 'Ukuran avatar maksimal 5MB.',
-        ]);
+            // Pesan kesalahan kustom berbahasa Indonesia saat validasi gagal
+            [
+                'name.required' => 'Nama wajib diisi.',
+                'email.required' => 'Email wajib diisi.',
+                'email.email' => 'Format email tidak valid.',
+                'email.unique' => 'Email sudah digunakan.',
+                'password.required' => 'Password wajib diisi.',
+                'password.min' => 'Password minimal 6 karakter.',
+                'role.required' => 'Role wajib dipilih.',
+                'role.in' => 'Role tidak valid.',
+                'manager_id.exists' => 'Atasan tidak valid.',
+                'department.max' => 'Nama departemen maksimal 100 karakter.',
+                'phone.max' => 'Nomor telepon maksimal 20 karakter.',
+                'bank_name.max' => 'Nama bank maksimal 50 karakter.',
+                'bank_account_number.max' => 'Nomor rekening bank maksimal 50 karakter.',
+                'bank_account_holder.max' => 'Nama pemilik rekening bank maksimal 100 karakter.',
+                'avatar.image' => 'File avatar harus berupa gambar.',
+                'avatar.max' => 'Ukuran avatar maksimal 5MB.',
+            ]);
 
         $avatarPath = null;
         if ($request->hasFile('avatar')) {
@@ -151,7 +148,27 @@ class UserController extends Controller
             $departmentsInput = json_decode($departmentsInput, true);
         }
         if (is_array($departmentsInput)) {
-            $departmentsInput = array_slice(array_values(array_filter(array_map('trim', $departmentsInput))), 0, 10);
+            $departmentsInput = array_slice(array_values(array_filter(array_map(fn ($v) => is_string($v) ? trim($v) : '', $departmentsInput))), 0, 10);
+        } else {
+            $departmentsInput = is_string($departmentsInput) ? $departmentsInput : null;
+        }
+
+        $managerIds = collect($request->input('manager_ids', []))
+            ->when(! empty($validated['manager_id']), fn ($c) => $c->push($validated['manager_id']))
+            ->map(fn ($id) => (int) $id)
+            ->filter(fn ($id) => $id > 0)
+            ->unique()
+            ->values()
+            ->all();
+
+        // Aturan Tag Divisi: Karyawan hanya dapat diberi tag jika sudah memiliki atasan
+        if ($validated['role'] === 'karyawan' && empty($managerIds)) {
+            $departmentsInput = null;
+        } elseif ($validated['role'] === 'karyawan' && ! empty($managerIds) && empty($departmentsInput)) {
+            $hasIndri = User::whereIn('id', $managerIds)->where('name', 'like', '%Indri Handayani%')->exists();
+            if ($hasIndri) {
+                $departmentsInput = ['Office Support'];
+            }
         }
 
         // 3. Simpan entitas User baru ke basis data dengan enkripsi password (Bcrypt/Argon2)
@@ -160,15 +177,17 @@ class UserController extends Controller
             'email' => $validated['email'],
             'password' => Hash::make($validated['password']),
             'role' => $validated['role'],
-            'manager_id' => $validated['manager_id'] ?: null,
+            'manager_id' => $managerIds[0] ?? null,
             'department' => $departmentsInput ?: null,
             'avatar' => $avatarPath,
-            'phone' => $validated['phone'],
-            'bank_name' => $validated['bank_name'],
-            'bank_account_number' => $validated['bank_account_number'],
-            'bank_account_holder' => $validated['bank_account_holder'],
+            'phone' => $validated['phone'] ?? null,
+            'bank_name' => $validated['bank_name'] ?? null,
+            'bank_account_number' => $validated['bank_account_number'] ?? null,
+            'bank_account_holder' => $validated['bank_account_holder'] ?? null,
             'is_active' => true,
         ]);
+
+        $user->managers()->sync($managerIds);
 
         // 4. Catat peristiwa pembuatan user ke dalam Audit Log sistem
         AuditLog::record(
@@ -187,8 +206,7 @@ class UserController extends Controller
      * Mengambil data pengguna terpilih dan daftar kandidat atasan (kecuali user itu sendiri
      * guna menghindari relasi sirkular atau hierarki diri sendiri).
      *
-     * @param  \App\Models\User  $user Model user yang akan diedit.
-     * @return \Illuminate\View\View
+     * @param  User  $user  Model user yang akan diedit.
      */
     public function edit(User $user): View
     {
@@ -196,8 +214,10 @@ class UserController extends Controller
         $this->ensureSuperAdmin();
 
         // 2. Ambil daftar calon atasan (mengecualikan user yang bersangkutan)
+        $user->load('managers');
         $managers = User::whereIn('role', ['atasan', 'direktur'])
             ->where('id', '!=', $user->id)
+            ->orderBy('name')
             ->get();
 
         // 3. Tampilkan antarmuka edit profil user
@@ -215,9 +235,8 @@ class UserController extends Controller
      * 5. Merekam ringkasan perubahan ke dalam AuditLog.
      * 6. Mengalihkan kembali ke daftar pengguna dengan notifikasi sukses.
      *
-     * @param  \Illuminate\Http\Request  $request Objek HTTP Request yang memuat perubahan data user.
-     * @param  \App\Models\User  $user Model user yang akan diperbarui.
-     * @return \Illuminate\Http\RedirectResponse
+     * @param  Request  $request  Objek HTTP Request yang memuat perubahan data user.
+     * @param  User  $user  Model user yang akan diperbarui.
      */
     public function update(Request $request, User $user): RedirectResponse
     {
@@ -227,10 +246,12 @@ class UserController extends Controller
         // 2. Validasi data pembaruan
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'unique:users,email,' . $user->id],
+            'email' => ['required', 'email', 'unique:users,email,'.$user->id],
             'password' => ['nullable', 'string', 'min:6'],
             'role' => ['required', 'in:karyawan,atasan,finance,direktur,super_admin'],
             'manager_id' => ['nullable', 'exists:users,id'],
+            'manager_ids' => ['nullable', 'array'],
+            'manager_ids.*' => ['integer', 'exists:users,id'],
             'department' => ['nullable'],
             'departments' => ['nullable'],
             'phone' => ['nullable', 'string', 'max:20'],
@@ -241,23 +262,23 @@ class UserController extends Controller
             'avatar' => ['nullable', 'image', 'mimes:jpeg,jpg,png,webp', 'max:5120'],
             'remove_avatar' => ['nullable', 'boolean'],
         ],
-        [
-            'name.required' => 'Nama wajib diisi.',
-            'email.required' => 'Email wajib diisi.',
-            'email.email' => 'Format email tidak valid.',
-            'email.unique' => 'Email sudah digunakan.',
-            'password.min' => 'Password minimal 6 karakter.',
-            'role.required' => 'Role wajib dipilih.',
-            'role.in' => 'Role tidak valid.',
-            'manager_id.exists' => 'Atasan tidak valid.',
-            'department.max' => 'Nama departemen maksimal 100 karakter.',
-            'phone.max' => 'Nomor telepon maksimal 20 karakter.',
-            'bank_name.max' => 'Nama bank maksimal 50 karakter.',
-            'bank_account_number.max' => 'Nomor rekening bank maksimal 50 karakter.',
-            'bank_account_holder.max' => 'Nama pemilik rekening bank maksimal 100 karakter.',
-            'avatar.image' => 'File avatar harus berupa gambar.',
-            'avatar.max' => 'Ukuran avatar maksimal 5MB.',
-        ]);
+            [
+                'name.required' => 'Nama wajib diisi.',
+                'email.required' => 'Email wajib diisi.',
+                'email.email' => 'Format email tidak valid.',
+                'email.unique' => 'Email sudah digunakan.',
+                'password.min' => 'Password minimal 6 karakter.',
+                'role.required' => 'Role wajib dipilih.',
+                'role.in' => 'Role tidak valid.',
+                'manager_id.exists' => 'Atasan tidak valid.',
+                'department.max' => 'Nama departemen maksimal 100 karakter.',
+                'phone.max' => 'Nomor telepon maksimal 20 karakter.',
+                'bank_name.max' => 'Nama bank maksimal 50 karakter.',
+                'bank_account_number.max' => 'Nomor rekening bank maksimal 50 karakter.',
+                'bank_account_holder.max' => 'Nama pemilik rekening bank maksimal 100 karakter.',
+                'avatar.image' => 'File avatar harus berupa gambar.',
+                'avatar.max' => 'Ukuran avatar maksimal 5MB.',
+            ]);
 
         // 3. Simpan data sebelum diperbarui untuk perbandingan jejak audit
         $oldValues = $user->toArray();
@@ -267,7 +288,36 @@ class UserController extends Controller
             $departmentsInput = json_decode($departmentsInput, true);
         }
         if (is_array($departmentsInput)) {
-            $departmentsInput = array_slice(array_values(array_filter(array_map('trim', $departmentsInput))), 0, 10);
+            $departmentsInput = array_slice(array_values(array_filter(array_map(fn ($v) => is_string($v) ? trim($v) : '', $departmentsInput))), 0, 10);
+        } else {
+            $departmentsInput = is_string($departmentsInput) ? $departmentsInput : null;
+        }
+
+        // Aturan Tag Divisi: Karyawan hanya dapat diberi tag jika sudah memiliki atasan
+        if ($validated['role'] === 'karyawan' && empty($validated['manager_id'])) {
+            $departmentsInput = null;
+        } elseif ($validated['role'] === 'karyawan' && ! empty($validated['manager_id']) && empty($departmentsInput)) {
+            $assignedManager = User::find($validated['manager_id']);
+            if ($assignedManager && stripos($assignedManager->name, 'Indri Handayani') !== false) {
+                $departmentsInput = ['Office Support'];
+            }
+        }
+
+        $managerIds = collect($request->input('manager_ids', []))
+            ->when(! empty($validated['manager_id']), fn ($c) => $c->push($validated['manager_id']))
+            ->map(fn ($id) => (int) $id)
+            ->filter(fn ($id) => $id > 0 && $id !== (int) $user->id)
+            ->unique()
+            ->values()
+            ->all();
+
+        if ($validated['role'] === 'karyawan' && empty($managerIds)) {
+            $departmentsInput = null;
+        } elseif ($validated['role'] === 'karyawan' && ! empty($managerIds) && empty($departmentsInput)) {
+            $hasIndri = User::whereIn('id', $managerIds)->where('name', 'like', '%Indri Handayani%')->exists();
+            if ($hasIndri) {
+                $departmentsInput = ['Office Support'];
+            }
         }
 
         // 4. Siapkan array data yang akan diperbarui
@@ -275,37 +325,38 @@ class UserController extends Controller
             'name' => $validated['name'],
             'email' => $validated['email'],
             'role' => $validated['role'],
-            'manager_id' => $validated['manager_id'] ?: null,
+            'manager_id' => $managerIds[0] ?? null,
             'department' => $departmentsInput ?: null,
-            'phone' => $validated['phone'],
-            'bank_name' => $validated['bank_name'],
-            'bank_account_number' => $validated['bank_account_number'],
-            'bank_account_holder' => $validated['bank_account_holder'],
+            'phone' => $validated['phone'] ?? null,
+            'bank_name' => $validated['bank_name'] ?? null,
+            'bank_account_number' => $validated['bank_account_number'] ?? null,
+            'bank_account_holder' => $validated['bank_account_holder'] ?? null,
             'is_active' => $request->boolean('is_active'),
         ];
 
         // 5. Penanganan foto avatar
         if ($request->boolean('remove_avatar')) {
-            if ($user->avatar && !str_starts_with($user->avatar, 'http')) {
+            if ($user->avatar && ! str_starts_with($user->avatar, 'http')) {
                 Storage::disk('public')->delete($user->avatar);
             }
             $data['avatar'] = null;
         }
 
         if ($request->hasFile('avatar')) {
-            if ($user->avatar && !str_starts_with($user->avatar, 'http')) {
+            if ($user->avatar && ! str_starts_with($user->avatar, 'http')) {
                 Storage::disk('public')->delete($user->avatar);
             }
             $data['avatar'] = $request->file('avatar')->store('avatars', 'public');
         }
 
         // 6. Perbarui password hanya jika formulir password baru diisi
-        if (!empty($validated['password'])) {
+        if (! empty($validated['password'])) {
             $data['password'] = Hash::make($validated['password']);
         }
 
-        // 6. Simpan pembaruan ke basis data
+        // 6. Simpan pembaruan ke basis data & sinkronisasi relasi atasan
         $user->update($data);
+        $user->managers()->sync($managerIds);
 
         // 7. Catat pembaruan profil user ke dalam Audit Log
         AuditLog::record(
@@ -325,12 +376,11 @@ class UserController extends Controller
      *
      * Apabila otorisasi gagal, akan melempar HTTP 403 Forbidden Error.
      *
-     * @return void
-     * @throws \Symfony\Component\HttpKernel\Exception\HttpException
+     * @throws HttpException
      */
     private function ensureSuperAdmin(): void
     {
-        if (!Auth::user()->isSuperAdmin()) {
+        if (! Auth::user()->isSuperAdmin()) {
             abort(403, 'Akses ditolak: Halaman ini hanya dapat diakses oleh Super Admin.');
         }
     }

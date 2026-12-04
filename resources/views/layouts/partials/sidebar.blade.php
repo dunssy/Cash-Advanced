@@ -3,8 +3,10 @@
     <!--begin::Sidebar Brand-->
     <div class="sidebar-brand border-bottom px-3.5" style="border-color: #161A2B !important; height: 52px; display: flex; align-items: center; justify-content: flex-start;">
         <a href="{{ route('dashboard') }}" class="brand-link d-flex align-items-center justify-content-start text-start text-decoration-none w-100" title="PT Technodrives Indonesia">
-            <img src="{{ asset('assets/images/logo.png') }}" alt="PT Technodrives" class="brand-image-full d-inline-block" style="height: 28px; width: auto; object-fit: contain; max-width: 175px;">
-            <img src="{{ asset('assets/images/logo-icon-white.png') }}" alt="PT Technodrives" class="brand-image-compact d-none" style="height: 28px; width: 28px; object-fit: contain;">
+            <span class="brand-image-full d-inline-flex align-items-center justify-content-center">
+                <img src="{{ asset('assets/images/logo.png') }}" alt="PT Technodrives" style="height: 28px; width: auto; object-fit: contain; max-width: 175px;">
+            </span>
+            <img src="{{ asset('assets/favicon/icon.png') }}" alt="PT Technodrives" class="brand-image-compact d-none" style="height: 28px; width: 28px; object-fit: contain;">
         </a>
     </div>
     <!--end::Sidebar Brand-->
@@ -26,14 +28,10 @@
                 <a href="{{ route('profile.edit') }}" class="d-block text-white fw-semibold text-decoration-none text-truncate font-head" title="{{ auth()->user()->name }}" style="font-size: 13px;">
                     {{ auth()->user()->name }}
                 </a>
-                <div class="d-flex align-items-center gap-1 mt-0.5">
-                    <span class="badge {{ auth()->user()->isDirektur() ? 'text-bg-warning text-dark' : (auth()->user()->isFinance() ? 'text-bg-primary' : (auth()->user()->isSuperAdmin() ? 'text-bg-danger' : 'text-bg-secondary')) }}" style="font-size: 11px; text-transform: uppercase;">
-                        {{ auth()->user()->role }}
-                    </span>
+                <div class="text-slate-400 text-uppercase fw-semibold mt-0.5 text-truncate" style="font-size: 11px;">
+                    {{ auth()->user()->role }}
                     @if(!empty(auth()->user()->departments))
-                        @foreach(array_slice(auth()->user()->departments, 0, 1) as $dept)
-                            <span class="badge bg-secondary-subtle text-secondary-emphasis" style="font-size: 11px;" title="# {{ $dept }}"># {{ $dept }}</span>
-                        @endforeach
+                        &bull; {{ auth()->user()->departments[0] }}
                     @endif
                 </div>
             </div>
@@ -41,7 +39,7 @@
         <!--end::User Panel-->
 
         <!--begin::Sidebar Menu-->
-        <nav class="mt-2">
+        <nav class="mt-2" aria-label="Menu Utama">
             <ul class="nav sidebar-menu flex-column" data-lte-toggle="treeview" role="menu" data-accordion="false">
                 
                 <!-- Group 1: Menu Utama -->
@@ -53,7 +51,7 @@
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a href="{{ route('cash-advances.index') }}" class="nav-link {{ request()->routeIs('cash-advances.*') && !request()->routeIs('cash-advances.create') ? 'active' : '' }}">
+                    <a href="{{ route('cash-advances.index') }}" class="nav-link {{ request()->routeIs('cash-advances.*') && !request()->routeIs('cash-advances.create') && !request()->routeIs('cash-advances.drafts') ? 'active' : '' }}">
                         <i class="nav-icon bi bi-receipt"></i>
                         <p>{{ auth()->user()->isKaryawan() ? 'CA Saya' : 'Daftar CA' }}</p>
                     </a>
@@ -63,6 +61,20 @@
                         <a href="{{ route('cash-advances.create') }}" class="nav-link {{ request()->routeIs('cash-advances.create') ? 'active' : '' }}">
                             <i class="nav-icon bi bi-plus-circle text-success"></i>
                             <p>Ajukan CA Baru</p>
+                        </a>
+                    </li>
+                    @php
+                        $myDraftCount = auth()->user()->cashAdvances()->where('status', 'DRAFT')->count();
+                    @endphp
+                    <li class="nav-item">
+                        <a href="{{ route('cash-advances.drafts') }}" class="nav-link {{ request()->routeIs('cash-advances.drafts') ? 'active' : '' }}">
+                            <i class="nav-icon bi bi-file-earmark-text"></i>
+                            <p>
+                                Draft CA
+                                @if($myDraftCount > 0)
+                                    <span class="badge text-bg-warning ms-2">{{ $myDraftCount }}</span>
+                                @endif
+                            </p>
                         </a>
                     </li>
                 @endif
@@ -80,27 +92,23 @@
                         <ul class="nav nav-treeview ps-2">
                             <li class="nav-item">
                                 <a href="{{ route('reports.rincian-ca') }}" class="nav-link {{ request()->routeIs('reports.rincian-ca') ? 'active' : '' }}">
-                                    <i class="nav-icon bi bi-circle" style="font-size: 10px;"></i>
-                                    <p>1. Rincian per CA</p>
+                                    <p>Rincian per CA</p>
                                 </a>
                             </li>
                             @if(auth()->user()->isFinance() || auth()->user()->isDirektur())
                                 <li class="nav-item">
                                     <a href="{{ route('reports.rekap-bulanan') }}" class="nav-link {{ request()->routeIs('reports.rekap-bulanan') ? 'active' : '' }}">
-                                        <i class="nav-icon bi bi-circle" style="font-size: 10px;"></i>
-                                        <p>2. Rekap Bulanan Pajak</p>
+                                        <p>Rekap Bulanan Pajak</p>
                                     </a>
                                 </li>
                                 <li class="nav-item">
                                     <a href="{{ route('reports.outstanding') }}" class="nav-link {{ request()->routeIs('reports.outstanding') ? 'active' : '' }}">
-                                        <i class="nav-icon bi bi-circle" style="font-size: 10px;"></i>
-                                        <p>3. CA Menggantung</p>
+                                        <p>CA Menggantung</p>
                                     </a>
                                 </li>
                                 <li class="nav-item">
                                     <a href="{{ route('reports.rekap-karyawan') }}" class="nav-link {{ request()->routeIs('reports.rekap-karyawan') ? 'active' : '' }}">
-                                        <i class="nav-icon bi bi-circle" style="font-size: 10px;"></i>
-                                        <p>4. Rekap per Karyawan</p>
+                                        <p>Rekap per Karyawan</p>
                                     </a>
                                 </li>
                             @endif
@@ -109,6 +117,14 @@
                 @endif
 
                 <!-- Group 3: Audit & Kontrol (Direktur, Finance, SuperAdmin) -->
+                @if(auth()->user()->canManageTags())
+                    <li class="nav-item">
+                        <a href="{{ route('tags.index') }}" class="nav-link {{ request()->routeIs('tags.*') ? 'active' : '' }}">
+                            <i class="nav-icon bi bi-tags"></i>
+                            <p>Kelola Tag Divisi</p>
+                        </a>
+                    </li>
+                @endif
                 @if(auth()->user()->isDirektur() || auth()->user()->isFinance() || auth()->user()->isSuperAdmin())
                     <li class="nav-header mt-2">AUDIT & KONTROL</li>
                     <li class="nav-item">

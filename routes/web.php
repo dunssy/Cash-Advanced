@@ -11,21 +11,31 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SoftDeleteArchiveController;
+use App\Http\Controllers\TagManagementController;
 use App\Http\Controllers\TopUpController;
 use App\Http\Controllers\VerificationController;
+use App\Http\Middleware\EnsureUserIsActive;
+use App\Models\CashAdvance;
+use App\Models\Expense;
+use App\Models\ExpenseAttachment;
+use App\Models\TopUp;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     return redirect()->route('dashboard');
 });
-    
+
 // Authenticationss
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
+// Oauth Google Login Routes
+Route::get('/auth/google', [AuthController::class, 'redirectToGoogle'])->name('auth.google');
+Route::get('/auth/google/callback', [AuthController::class, 'handleGoogleCallback'])->name('auth.google.callback');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
 // Protected Routes
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', EnsureUserIsActive::class])->group(function () {
     // Dashboard
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
@@ -35,10 +45,14 @@ Route::middleware('auth')->group(function () {
 
     // Cash Advance Lifecycle
     Route::get('/cash-advances', [CashAdvanceController::class, 'index'])->name('cash-advances.index');
+    Route::get('/cash-advances/drafts', [CashAdvanceController::class, 'drafts'])->name('cash-advances.drafts');
     Route::get('/cash-advances/create', [CashAdvanceController::class, 'create'])->name('cash-advances.create');
     Route::post('/cash-advances', [CashAdvanceController::class, 'store'])->name('cash-advances.store');
     Route::post('/cash-advances/ckeditor-upload', [CashAdvanceController::class, 'uploadEditorImage'])->name('cash-advances.ckeditor-upload');
     Route::get('/cash-advances/{cashAdvance}', [CashAdvanceController::class, 'show'])->name('cash-advances.show');
+    Route::get('/cash-advances/{cashAdvance}/edit', [CashAdvanceController::class, 'edit'])->name('cash-advances.edit');
+    Route::put('/cash-advances/{cashAdvance}', [CashAdvanceController::class, 'update'])->name('cash-advances.update');
+    Route::post('/cash-advances/{cashAdvance}/submit', [CashAdvanceController::class, 'submitDraft'])->name('cash-advances.submit');
     Route::put('/cash-advances/{cashAdvance}/rab', [CashAdvanceController::class, 'updateRab'])->name('cash-advances.rab.update');
     Route::delete('/cash-advances/{cashAdvance}/rab/{item}', [CashAdvanceController::class, 'deleteRabItem'])->name('cash-advances.rab.destroy');
     Route::post('/cash-advances/{cashAdvance}/approve', [CashAdvanceController::class, 'approve'])->name('cash-advances.approve');
@@ -84,6 +98,10 @@ Route::middleware('auth')->group(function () {
     Route::post('/soft-deletes/expenses/{id}/restore', [SoftDeleteArchiveController::class, 'restoreExpense'])->name('soft-deletes.expenses.restore');
     Route::post('/soft-deletes/top-ups/{id}/restore', [SoftDeleteArchiveController::class, 'restoreTopUp'])->name('soft-deletes.top-ups.restore');
 
+    // Manajemen Tag Divisi (Atasan, Direktur, Super Admin)
+    Route::get('/tag-divisi', [TagManagementController::class, 'index'])->name('tags.index');
+    Route::put('/tag-divisi/{user}', [TagManagementController::class, 'update'])->name('tags.update');
+
     // Notifications
     Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
     Route::post('/notifications/{notification}/read', [NotificationController::class, 'markAsRead'])->name('notifications.read');
@@ -100,23 +118,68 @@ Route::middleware('auth')->group(function () {
         Route::get('/settings', [SettingController::class, 'index'])->name('settings.index');
         Route::post('/settings', [SettingController::class, 'update'])->name('settings.update');
     });
+
+    // Fallback to serve uploaded public storage files when symlink is not available (authenticated & authorized only)
+    Route::get('/storage/{path}', function (Request $request, string $path) {
+        $normalizedPath = ltrim(str_replace('\\', '/', $path), '/');
+        $filePath = storage_path('app/public/'.$normalizedPath);
+        $basePath = realpath(storage_path('app/public'));
+        $resolvedPath = realpath($filePath);
+
+        if (! $basePath || ! $resolvedPath || ! str_starts_with($resolvedPath, $basePath.DIRECTORY_SEPARATOR) || ! is_file($resolvedPath)) {
+            abort(404);
+        }
+
+        $user = $request->user();
+
+        if (! str_starts_with($normalizedPath, 'avatars/')) {
+            $ca = CashAdvance::withTrashed()
+                ->where('attachment_path', $normalizedPath)
+                ->orWhere('disbursement_proof', $normalizedPath)
+                ->orWhere('settlement_refund_proof', $normalizedPath)
+                ->first();
+
+            if (! $ca) {
+                $attachment = ExpenseAttachment::where('file_path', $normalizedPath)->with('expense.cashAdvance')->first();
+                $ca = $attachment?->expense?->cashAdvance;
+            }
+            if (! $ca) {
+                $expense = Expense::withTrashed()->where('lost_receipt_proof', $normalizedPath)->with('cashAdvance')->first();
+                $ca = $expense?->cashAdvance;
+            }
+            if (! $ca) {
+                $topUp = TopUp::withTrashed()->where('disbursement_proof', $normalizedPath)->with('cashAdvance')->first();
+                $ca = $topUp?->cashAdvance;
+            }
+
+            if (! $ca) {
+                abort(403, 'Akses ditolak: dokumen tidak terdaftar atau tidak memiliki izin akses.');
+            }
+
+            if (! $user->isFinance() && ! $user->isDirektur() && ! $user->isSuperAdmin()) {
+                if ($user->isKaryawan() && $ca->user_id !== $user->id) {
+                    abort(403, 'Akses ditolak: Anda hanya dapat mengakses dokumen Cash Advance milik Anda sendiri.');
+                }
+                if ($user->isAtasan()) {
+                    $subordinateIds = $user->subordinates()->pluck('id')->toArray();
+                    if ($ca->user_id !== $user->id && $ca->atasan_id !== $user->id && ! in_array($ca->user_id, $subordinateIds, true)) {
+                        abort(403, 'Akses ditolak: Anda tidak memiliki wewenang mengakses dokumen ini.');
+                    }
+                }
+            }
+        }
+
+        $mimeType = mime_content_type($resolvedPath) ?: 'application/octet-stream';
+        $inlineSafeMimes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'application/pdf'];
+        $headers = [
+            'Content-Type' => $mimeType,
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, max-age=3600',
+        ];
+        if (! in_array($mimeType, $inlineSafeMimes, true)) {
+            $headers['Content-Disposition'] = 'attachment; filename="'.basename($resolvedPath).'"';
+        }
+
+        return response()->file($resolvedPath, $headers);
+    })->where('path', '.*')->name('storage.local.file');
 });
-
-// Fallback to serve uploaded public storage files when symlink is not available (e.g., Windows development)
-Route::get('/storage/{path}', function (string $path) {
-    $filePath = storage_path('app/public/' . $path);
-    $basePath = realpath(storage_path('app/public'));
-    $resolvedPath = realpath($filePath);
-
-    if (!$resolvedPath || !str_starts_with($resolvedPath, $basePath) || !file_exists($resolvedPath)) {
-        abort(404);
-    }
-
-    $mimeType = mime_content_type($resolvedPath) ?: 'application/octet-stream';
-
-    return response()->file($resolvedPath, [
-        'Content-Type' => $mimeType,
-        'Cache-Control' => 'public, max-age=86400',
-    ]);
-})->where('path', '.*')->name('storage.local.file');
-

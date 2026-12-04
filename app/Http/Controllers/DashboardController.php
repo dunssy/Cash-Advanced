@@ -4,55 +4,25 @@ namespace App\Http\Controllers;
 
 use App\Models\CashAdvance;
 use App\Models\Expense;
-use App\Models\SystemNotification;
 use App\Models\TopUp;
-use App\Models\User;
 use App\Services\ReminderService;
 use Carbon\Carbon;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
 /**
- * Class DashboardController
- *
- * Mengelola penyajian data dan ringkasan metrik analitik pada Dashboard Utama
- * sistem Cash Advance & Settlement PT Technodrive.
- *
- * Dashboard dirancang adaptif berdasarkan peran pengguna (Role-Based Dashboard):
- * - Karyawan: Memantau status CA aktif, sisa saldo pribadi, dan status gembok pengajuan baru.
- * - Atasan: Memantau pengajuan CA dan Top-Up dari bawahan langsung yang membutuhkan persetujuan.
- * - Finance: Memantau antrean pencairan dana, verifikasi keabsahan struk, dan perputaran dana aktif (active float).
- * - Direktur: Memantau persetujuan bernominal besar/khusus, CA jatuh tempo (overdue), dan total float perusahaan.
- * - Super Admin: Memantau aktivitas operasional secara komprehensif.
- *
- * @package App\Http\Controllers
+ * Menyajikan ringkasan metrik dan aktivitas dashboard sesuai peran pengguna.
  */
 class DashboardController extends Controller
 {
-    /**
-     * Menampilkan halaman dashboard utama sistem.
-     *
-     * Alur proses kalkulasi dan rendering:
-     * 1. Menjalankan `ReminderService::checkAllReminders()` untuk menyinkronkan notifikasi pengingat
-     *    jatuh tempo dan tenggat waktu settlement.
-     * 2. Menghitung status penguncian pengajuan baru (Gembok CA) bagi pengguna aktif.
-     * 3. Menghitung ringkasan metrik statistik operasional sesuai hak akses peran pengguna.
-     * 4. Memuat riwayat pengajuan Cash Advance terbaru yang terikat dengan peran pemohon/penyetuju.
-     * 5. Mengambil daftar notifikasi terbaru yang belum dibaca (unread notifications).
-     *
-     * @return \Illuminate\View\View
-     */
     public function index(): View
     {
-        // 1. Eksekusi pengecekan otomatis pengingat sistem (SLA & Jatuh Tempo)
         ReminderService::checkAllReminders();
 
         $user = Auth::user();
         $now = Carbon::now();
 
-        // 2. Status CA aktif dan status Gembok Pengajuan milik pengguna saat ini
-        // Sesuai SOP PT Technodrive: Satu karyawan hanya boleh memiliki satu CA aktif sekaligus.
+        // Sesuai SOP PT Technodrive: satu karyawan hanya boleh memiliki satu CA aktif sekaligus
         $activeCA = CashAdvance::where('status', 'ACTIVE')
             ->where('user_id', $user->id)
             ->first();
@@ -60,9 +30,22 @@ class DashboardController extends Controller
         $lockingCA = $user->getActiveLockingCA();
         $hasLock = $user->hasActiveLock();
 
+        // Pengajuan CA milik pengguna (atau yang melibatkan pengguna di RAB) yang berstatus Menunggu Approval
+        $myPendingCAs = CashAdvance::with(['user', 'atasanApprover', 'approver'])
+            ->where('status', 'PENDING_APPROVAL')
+            ->where(function ($q) use ($user) {
+                $q->where('user_id', $user->id)
+                    ->orWhereHas('items', function ($iq) use ($user) {
+                        $iq->where('user_id', $user->id);
+                    });
+            })
+            ->orderByDesc('created_at')
+            ->get();
+
         // 3. Inisialisasi struktur array metrik dashboard
         $stats = [
             'my_active_ca' => $activeCA,
+            'my_pending_cas' => $myPendingCAs,
             'my_locking_ca' => $lockingCA,
             'has_lock' => $hasLock,
             'pending_approval_count' => 0,
@@ -74,17 +57,17 @@ class DashboardController extends Controller
         ];
 
         // Daftar ID bawahan langsung (hanya berlaku untuk peran Atasan)
-        $subordinateIds = $user->subordinates()->pluck('id')->toArray();
+        $subordinateIds = $user->allSubordinateIds();
 
         // 4. Kalkulasi metrik spesifik untuk peran Atasan (Managerial View)
         if ($user->isAtasan()) {
             // Jumlah pengajuan CA yang menanti persetujuan Atasan (baik dipilih saat pengajuan maupun bawahan langsung)
             $stats['pending_approval_count'] = CashAdvance::where(function ($q) use ($user, $subordinateIds) {
-                    $q->where('atasan_id', $user->id)
-                      ->orWhere(function ($sq) use ($subordinateIds) {
-                          $sq->whereNull('atasan_id')->whereIn('user_id', $subordinateIds);
-                      });
-                })
+                $q->where('atasan_id', $user->id)
+                    ->orWhere(function ($sq) use ($subordinateIds) {
+                        $sq->whereNull('atasan_id')->whereIn('user_id', $subordinateIds);
+                    });
+            })
                 ->where('status', 'PENDING_APPROVAL')
                 ->whereNull('atasan_approved_by')
                 ->whereNull('approved_by')
@@ -130,9 +113,9 @@ class DashboardController extends Controller
                 ->whereNull('approved_by')
                 ->where(function ($q) {
                     $q->whereNotNull('atasan_approved_by')
-                      ->orWhereHas('user', function ($uq) {
-                          $uq->whereIn('role', ['atasan', 'finance']);
-                      });
+                        ->orWhereHas('user', function ($uq) {
+                            $uq->whereIn('role', ['atasan', 'finance']);
+                        });
                 })
                 ->count();
 
@@ -164,8 +147,8 @@ class DashboardController extends Controller
 
         // 7. Pengambilan data pengajuan Cash Advance terbaru sesuai pembatasan akses data (Data Scoping)
         // CA yang berstatus ACTIVE selalu diutamakan berada di paling atas
-        $recentCAsQuery = CashAdvance::with(['user', 'approver', 'disburser'])
-            ->orderByRaw("CASE WHEN status = 'ACTIVE' THEN 0 ELSE 1 END ASC")
+        $recentCAsQuery = CashAdvance::with(['user', 'approver', 'disburser', 'expenses', 'topUps'])
+            ->orderByRaw("CASE WHEN status = 'ACTIVE' THEN 0 WHEN status = 'PENDING_APPROVAL' THEN 1 ELSE 2 END ASC")
             ->orderByDesc('created_at');
 
         if ($user->isKaryawan()) {
@@ -175,7 +158,7 @@ class DashboardController extends Controller
             // Atasan dapat melihat pengajuan miliknya dan seluruh bawahan langsungnya
             $recentCAsQuery->where(function ($q) use ($user, $subordinateIds) {
                 $q->where('user_id', $user->id)
-                  ->orWhereIn('user_id', $subordinateIds);
+                    ->orWhereIn('user_id', $subordinateIds);
             });
         } elseif ($user->isSuperAdmin()) {
             // Super Admin melihat sampel data ringkas sistem

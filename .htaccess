@@ -1,0 +1,12 @@
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    # Blokir akses langsung ke berkas sensitif
+    RewriteRule ^\.env - [F,L]
+    RewriteRule ^\.git - [F,L]
+    RewriteRule ^(composer\.(json|lock)|package(-lock)?\.json|artisan|phpunit\.xml)$ - [F,L]
+    RewriteRule \.(sql|xlsx|log|md)$ - [F,L,NC]
+
+    # Arahkan seluruh permintaan ke folder public/
+    RewriteCond %{REQUEST_URI} !^/kel01/public/
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>

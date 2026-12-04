@@ -77,7 +77,6 @@
         return `
             <div class="app-loader-card">
                 <div class="app-loader-logo-wrap">
-                    <div class="app-loader-halo"></div>
                     <div class="app-loader-logo-box">
                         <img src="${logoUrl}" alt="PT Technodrives" class="app-loader-logo-img">
                     </div>
@@ -97,7 +96,7 @@
                 </div>
 
                 <span class="app-loader-tagline">
-                    Expert Electrical Solutions & Testing
+                    Sistem Cash Advance & Settlement PT Technodrives
                 </span>
             </div>
         `;
@@ -177,7 +176,7 @@
             if (loaderEl && loaderEl.classList.contains('loader-hidden')) {
                 loaderEl.style.display = 'none';
             }
-        }, 500);
+        }, 160);
     }
 
     function showLoader(options) {
@@ -199,7 +198,7 @@
 
     // 5. Auto Dismiss Saat Halaman Siap (Hanya jika showOnLoad true)
     if (showOnLoad && shouldAutoDismiss) {
-        var dismissDelay = isJustLoggedIn ? 950 : 350;
+        var dismissDelay = isJustLoggedIn ? 250 : 60;
 
         function scheduleDismiss() {
             if (fallbackTimer) {
@@ -220,7 +219,7 @@
         } else {
             window.addEventListener('load', scheduleDismiss, { once: true });
             // Fallback timeout jika CDN / aset lambat
-            fallbackTimer = setTimeout(scheduleDismiss, 2500);
+            fallbackTimer = setTimeout(scheduleDismiss, 1000);
         }
     }
 
@@ -240,7 +239,7 @@
                 showLoader({
                     isJustLoggedIn: false,
                     title: 'Sedang Masuk...',
-                    subtext: 'Menghubungkan ke Sistem Cash Advance PT. Technodrives...'
+                    subtext: 'Menghubungkan ke sistem...'
                 });
             });
         }

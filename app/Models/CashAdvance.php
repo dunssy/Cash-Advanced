@@ -2,10 +2,10 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Carbon\Carbon;
 
 class CashAdvance extends Model
 {
@@ -14,7 +14,7 @@ class CashAdvance extends Model
     public const CATEGORIES = [
         'operasional_kantor' => 'Kebutuhan Operasional Kantor',
         'kebutuhan_lapangan' => 'Kebutuhan Lapangan',
-        'maintenance_barang' => 'Kebutuhan Maintenance Barang',
+        'maintenance_barang' => 'Kebutuhan Support & Jasa',
     ];
 
     public const CATEGORY_STYLES = [
@@ -43,7 +43,7 @@ class CashAdvance extends Model
             'dot' => 'bg-amber-400',
             'card_active' => 'bg-amber-50 border-amber-500 ring-2 ring-amber-400/25',
             'hex' => 'B45309',
-            'desc' => 'Servis unit, sparepart, kalibrasi, & perbaikan alat',
+            'desc' => 'Sewa jasa tukang, jasa las, teknisi pendukung, & perbaikan',
         ],
     ];
 
@@ -74,6 +74,7 @@ class CashAdvance extends Model
         'disbursement_ref',
         'disbursement_proof',
         'disbursement_notes',
+        'project_start_date',
         'due_date',
         'is_unlocked',
         'unlocked_by',
@@ -100,6 +101,7 @@ class CashAdvance extends Model
             'atasan_approved_at' => 'datetime',
             'rejected_at' => 'datetime',
             'disbursed_at' => 'datetime',
+            'project_start_date' => 'date',
             'due_date' => 'datetime',
             'unlocked_at' => 'datetime',
             'project_completed_at' => 'datetime',
@@ -155,18 +157,23 @@ class CashAdvance extends Model
     }
 
     /**
-     * SOFT DELETE 
+     * SOFT DELETE
      * Menentukan apakah pengguna berhak menghapus (soft delete) Cash Advance ini dari frontend.
      */
     public function canBeSoftDeletedBy(User $user): bool
     {
+        // CA yang sudah aktif / dicairkan / dalam proses penyelesaian tidak dapat dihapus
+        if (in_array($this->status, ['ACTIVE', 'NEED_SETTLEMENT', 'PENDING_VERIFICATION', 'CLOSED'], true)) {
+            return false;
+        }
+
         if ($user->isFinance() || $user->isDirektur() || $user->isSuperAdmin()) {
             return true;
         }
 
         if ($this->user_id === $user->id) {
-            return ($this->status === 'PENDING_APPROVAL' && $this->approved_by === null)
-                || $this->status === 'REJECTED';
+            return in_array($this->status, ['DRAFT', 'REJECTED'], true)
+                || ($this->status === 'PENDING_APPROVAL' && $this->approved_by === null);
         }
 
         return false;
@@ -197,6 +204,10 @@ class CashAdvance extends Model
      */
     public function getDistributedTotalAttribute(): float
     {
+        if ($this->relationLoaded('distributions')) {
+            return (float) $this->distributions->sum('amount');
+        }
+
         return (float) $this->distributions()->sum('amount');
     }
 
@@ -206,6 +217,7 @@ class CashAdvance extends Model
     public function getUndistributedAmountAttribute(): float
     {
         $base = (float) ($this->approved_amount ?? $this->requested_amount ?? 0);
+
         return max(0, $base - $this->distributed_total);
     }
 
@@ -247,6 +259,7 @@ class CashAdvance extends Model
         // Untuk anggota tim / karyawan:
         $received = $this->userDistributionTotal($userId);
         $spent = $this->userExpensesTotal($userId);
+
         return max(0, $received - $spent);
     }
 
@@ -254,12 +267,23 @@ class CashAdvance extends Model
     // Rumus: Saldo = CA awal + Top-up cair - Pengeluaran tercatat
     public function getDisbursedTopupsTotalAttribute(): float
     {
+        if ($this->relationLoaded('topUps')) {
+            return (float) $this->topUps->where('status', 'DISBURSED')->sum('amount');
+        }
+
         return (float) $this->topUps()->where('status', 'DISBURSED')->sum('amount');
     }
 
     public function getRecordedExpensesTotalAttribute(): float
     {
         // Pengeluaran normal tercatat (tidak termasuk talangan, dan tidak termasuk yang Ditolak/Void)
+        if ($this->relationLoaded('expenses')) {
+            return (float) $this->expenses
+                ->where('is_talangan', false)
+                ->reject(fn ($e) => in_array($e->verification_status, ['REJECTED', 'VOID'], true))
+                ->sum('amount');
+        }
+
         return (float) $this->expenses()
             ->where('is_talangan', false)
             ->whereNotIn('verification_status', ['REJECTED', 'VOID'])
@@ -268,6 +292,13 @@ class CashAdvance extends Model
 
     public function getValidExpensesTotalAttribute(): float
     {
+        if ($this->relationLoaded('expenses')) {
+            return (float) $this->expenses
+                ->where('is_talangan', false)
+                ->where('verification_status', 'VALID')
+                ->sum('amount');
+        }
+
         return (float) $this->expenses()
             ->where('is_talangan', false)
             ->where('verification_status', 'VALID')
@@ -276,6 +307,13 @@ class CashAdvance extends Model
 
     public function getTalanganTotalAttribute(): float
     {
+        if ($this->relationLoaded('expenses')) {
+            return (float) $this->expenses
+                ->where('is_talangan', true)
+                ->reject(fn ($e) => in_array($e->verification_status, ['REJECTED', 'VOID'], true))
+                ->sum('amount');
+        }
+
         return (float) $this->expenses()
             ->where('is_talangan', true)
             ->whereNotIn('verification_status', ['REJECTED', 'VOID'])
@@ -284,6 +322,13 @@ class CashAdvance extends Model
 
     public function getApprovedTalanganTotalAttribute(): float
     {
+        if ($this->relationLoaded('expenses')) {
+            return (float) $this->expenses
+                ->where('is_talangan', true)
+                ->where('verification_status', 'VALID')
+                ->sum('amount');
+        }
+
         return (float) $this->expenses()
             ->where('is_talangan', true)
             ->where('verification_status', 'VALID')
@@ -301,7 +346,7 @@ class CashAdvance extends Model
         $topups = $this->disbursed_topups_total;
         $expenses = $this->recorded_expenses_total;
 
-        $balance = max(0, $initial + $topups - $expenses);
+        $balance = round(max(0.0, $initial + $topups - $expenses), 2);
 
         // Jika ada sisa saldo tapi sudah dikembalikan dan dikonfirmasi oleh finance (closed)
         if ($this->settlement_refund_amount > 0 && ($this->status === 'CLOSED' || $this->closed_at !== null)) {
@@ -332,17 +377,30 @@ class CashAdvance extends Model
 
     public function getDaysRemainingAttribute(): int
     {
-        if (!$this->due_date) {
+        if (! $this->due_date) {
             return 0;
         }
 
         $diff = Carbon::now()->diffInDays($this->due_date, false);
+
         return (int) $diff;
+    }
+
+    public function getPlannedDurationDaysAttribute(): ?int
+    {
+        if (! $this->due_date) {
+            return null;
+        }
+
+        $start = ($this->project_start_date ?? $this->created_at ?? Carbon::now())->copy()->startOfDay();
+        $end = $this->due_date->copy()->startOfDay();
+
+        return max(0, (int) $start->diffInDays($end, false));
     }
 
     public function getCategoryLabelAttribute(): string
     {
-        if (!$this->category) {
+        if (! $this->category) {
             return 'Umum';
         }
 
@@ -373,7 +431,7 @@ class CashAdvance extends Model
             return null;
         }
 
-        return asset('storage/' . ltrim($this->attachment_path, '/'));
+        return asset('storage/'.ltrim($this->attachment_path, '/'));
     }
 
     public function getDisbursementProofUrlAttribute(): ?string
@@ -382,7 +440,7 @@ class CashAdvance extends Model
             return null;
         }
 
-        return asset('storage/' . ltrim($this->disbursement_proof, '/'));
+        return asset('storage/'.ltrim($this->disbursement_proof, '/'));
     }
 
     public function getRabTotalAttribute(): float
@@ -410,19 +468,121 @@ class CashAdvance extends Model
         }
 
         // Jika masih teks biasa (pengajuan lama sebelum CKEditor), ubah baris baru menjadi <br>
-        if (!str_contains($raw, '<')) {
+        if (! str_contains($raw, '<')) {
             return nl2br(e($raw));
         }
 
-        $allowedTags = '<p><br><strong><b><em><i><u><s><h2><h3><h4><ul><ol><li><blockquote><a><table><thead><tbody><tr><th><td><img><figure><figcaption>';
-        $cleaned = strip_tags($raw, $allowedTags);
+        $allowedTags = [
+            'p', 'br', 'strong', 'b', 'em', 'i', 'u', 's',
+            'h2', 'h3', 'h4', 'ul', 'ol', 'li', 'blockquote',
+            'a', 'table', 'thead', 'tbody', 'tr', 'th', 'td',
+            'img', 'figure', 'figcaption',
+        ];
+        $dropWithChildren = ['script', 'style', 'iframe', 'object', 'embed', 'svg', 'math'];
+        $isSafeUrl = static function (string $url, bool $allowMailto = false): bool {
+            $decoded = html_entity_decode($url, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            $normalized = preg_replace('/[\x00-\x20\x7F]+/', '', trim($decoded));
+            if ($normalized === '' || $normalized === '#') {
+                return true;
+            }
+            if (str_starts_with($normalized, '/') && ! str_starts_with($normalized, '//')) {
+                return true;
+            }
+            $scheme = strtolower((string) parse_url($normalized, PHP_URL_SCHEME));
+            $allowedSchemes = $allowMailto ? ['http', 'https', 'mailto'] : ['http', 'https'];
 
-        // Hapus atribut event handler on* dan URL berbahaya javascript:/vbscript:
-        $cleaned = (string) preg_replace('/\s+on[a-z]+\s*=\s*(["\']).*?\1/is', '', $cleaned);
-        $cleaned = (string) preg_replace('/\s+on[a-z]+\s*=\s*[^\s>]+/is', '', $cleaned);
-        $cleaned = (string) preg_replace('/(href|src)\s*=\s*(["\'])\s*(javascript|vbscript):.*?\2/is', '$1="#"', $cleaned);
+            return in_array($scheme, $allowedSchemes, true);
+        };
 
-        return $cleaned;
+        $dom = new \DOMDocument('1.0', 'UTF-8');
+        $prevUseErrors = libxml_use_internal_errors(true);
+        $dom->loadHTML('<?xml encoding="utf-8" ?><div id="__ca_purpose_root">'.$raw.'</div>', LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
+        libxml_clear_errors();
+        libxml_use_internal_errors($prevUseErrors);
+
+        $root = $dom->getElementById('__ca_purpose_root');
+        if (! $root) {
+            return nl2br(e(strip_tags($raw)));
+        }
+
+        $sanitizeNode = null;
+        $sanitizeNode = static function (\DOMNode $node) use (&$sanitizeNode, $allowedTags, $dropWithChildren, $isSafeUrl): void {
+            $children = [];
+            foreach ($node->childNodes as $child) {
+                $children[] = $child;
+            }
+
+            foreach ($children as $child) {
+                if (! ($child instanceof \DOMElement)) {
+                    if ($child->nodeType === XML_COMMENT_NODE) {
+                        $node->removeChild($child);
+                    }
+
+                    continue;
+                }
+
+                $tag = strtolower($child->tagName);
+                if (in_array($tag, $dropWithChildren, true)) {
+                    $node->removeChild($child);
+
+                    continue;
+                }
+
+                $sanitizeNode($child);
+
+                if (! in_array($tag, $allowedTags, true)) {
+                    while ($child->firstChild) {
+                        $node->insertBefore($child->firstChild, $child);
+                    }
+                    $node->removeChild($child);
+
+                    continue;
+                }
+
+                $allowedAttrs = match ($tag) {
+                    'a' => ['href', 'title', 'target'],
+                    'img' => ['src', 'alt', 'title'],
+                    'td', 'th' => ['colspan', 'rowspan'],
+                    default => [],
+                };
+
+                $attrNames = [];
+                foreach ($child->attributes as $attr) {
+                    $attrNames[] = $attr->nodeName;
+                }
+                foreach ($attrNames as $attrName) {
+                    if (! in_array(strtolower($attrName), $allowedAttrs, true)) {
+                        $child->removeAttribute($attrName);
+                    }
+                }
+
+                if ($tag === 'a') {
+                    $href = $child->getAttribute('href');
+                    if ($href !== '' && ! $isSafeUrl($href, true)) {
+                        $child->setAttribute('href', '#');
+                    }
+                    if ($child->getAttribute('target') === '_blank') {
+                        $child->setAttribute('rel', 'noopener noreferrer');
+                    } else {
+                        $child->removeAttribute('target');
+                    }
+                } elseif ($tag === 'img') {
+                    $src = $child->getAttribute('src');
+                    if ($src === '' || ! $isSafeUrl($src, false)) {
+                        $node->removeChild($child);
+                    }
+                }
+            }
+        };
+
+        $sanitizeNode($root);
+
+        $output = '';
+        foreach ($root->childNodes as $child) {
+            $output .= $dom->saveHTML($child);
+        }
+
+        return $output;
     }
 
     public function getIsLowBalanceAttribute(): bool
@@ -432,9 +592,12 @@ class CashAdvance extends Model
         }
 
         $base = (float) ($this->approved_amount ?: $this->requested_amount);
-        if ($base <= 0) return false;
+        if ($base <= 0) {
+            return false;
+        }
 
         $ratio = $this->current_balance / $base;
+
         return $ratio < 0.20; // Peringatan saldo tersisa < 20%
     }
 }

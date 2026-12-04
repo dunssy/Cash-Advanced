@@ -24,12 +24,12 @@
         <div class="border-b-2 border-slate-900 pb-4 mb-5 flex flex-col sm:flex-row print:flex-row sm:items-start sm:justify-between gap-2.5">
             <div>
                 <h2 class="text-base sm:text-xl font-bold text-retail-darkInk tracking-tight">PT TECHNODRIVES INDONESIA</h2>
-                <p class="text-xs text-slate-600">Sistem Pengendalian Internal & Kas Operasional</p>
+                <p class="text-xs text-slate-600">Finance &amp; Accounting</p>
                 <h3 class="text-xs sm:text-sm font-bold uppercase text-slate-800 mt-2">DAFTAR CASH ADVANCE MENGGANTUNG (OUTSTANDING CA)</h3>
             </div>
             <div class="text-left sm:text-right print:text-right text-xs font-mono border-t border-slate-200 sm:border-t-0 pt-2 sm:pt-0">
                 <span class="font-bold text-retail-ink block">Posisi: {{ date('d/m/Y') }}</span>
-                <span class="text-xs text-slate-400 block mt-0.5">Total Menggantung: {{ $outstandingCAs->count() }} CA</span>
+                <span class="text-xs text-slate-500 block mt-0.5">Total Menggantung: {{ $outstandingCAs->count() }} CA</span>
             </div>
         </div>
 
@@ -40,7 +40,6 @@
                 <span class="text-base sm:text-lg font-bold text-retail-ink block mt-1">
                     Rp {{ number_format($outstandingCAs->sum->current_balance, 0, ',', '.') }}
                 </span>
-                <span class="text-xs text-slate-400 block mt-0.5 font-sans">Saldo aktif di tangan karyawan</span>
             </div>
 
             <div class="bg-slate-50 p-3 sm:p-3.5 rounded-xl border border-slate-200">
@@ -48,7 +47,6 @@
                 <span class="text-base sm:text-lg font-bold text-amber-800 block mt-1">
                     {{ $outstandingCAs->where('status', 'NEED_SETTLEMENT')->count() }} Proyek
                 </span>
-                <span class="text-xs text-slate-400 block mt-0.5 font-sans">Proyek selesai, menunggu pengembalian sisa kas</span>
             </div>
 
             <div class="bg-slate-50 p-3 sm:p-3.5 rounded-xl border border-slate-200">
@@ -56,7 +54,6 @@
                 <span class="text-base sm:text-lg font-bold text-rose-600 block mt-1">
                     {{ $outstandingCAs->filter->is_overdue->count() }} CA
                 </span>
-                <span class="text-xs text-slate-400 block mt-0.5 font-sans">Melebihi batas waktu 2 bulan</span>
             </div>
         </div>
 
@@ -72,7 +69,7 @@
                                     {{ $ca->days_remaining }} hr
                                 </span>
                             @endif
-                            <a href="{{ route('cash-advances.show', $ca) }}" class="btn-secondary py-1 px-2.5 text-[11px] rounded-full">
+                            <a href="{{ route('cash-advances.show', $ca) }}" class="btn-secondary min-h-[44px] py-2 px-3.5 text-xs rounded-full inline-flex items-center justify-center">
                                 Detail
                             </a>
                         </div>
@@ -83,19 +80,19 @@
                         <p class="text-[11px] text-slate-600 mt-0.5">{{ $ca->user->name }} @if($ca->user->department) &bull; {{ $ca->user->department }} @endif</p>
                     </div>
 
-                    <div class="grid grid-cols-2 gap-2 text-xs bg-slate-50 p-2.5 rounded-xl border border-slate-100 font-mono">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs bg-slate-50 p-2.5 rounded-xl border border-slate-100 font-mono">
                         <div>
-                            <span class="text-[11px] text-slate-400 font-sans block">Tgl Cair / Jatuh Tempo</span>
-                            <span class="text-[11px] text-slate-700 block">{{ $ca->disbursed_at ? $ca->disbursed_at->format('d/m/Y') : '-' }} &rarr; {{ $ca->due_date ? $ca->due_date->format('d/m/Y') : '-' }}</span>
+                            <span class="text-[11px] text-slate-600 font-sans block">Tgl Cair / Jatuh Tempo</span>
+                            <span class="text-[11px] text-slate-700 block">{{ $ca->disbursed_at ? $ca->disbursed_at->format('d/m/Y') : '-' }} - {{ $ca->due_date ? $ca->due_date->format('d/m/Y') : '-' }}</span>
                         </div>
                         <div class="text-right">
-                            <span class="text-[11px] text-slate-400 font-sans block">Sisa Saldo</span>
+                            <span class="text-[11px] text-slate-600 font-sans block">Sisa Saldo</span>
                             <span class="font-extrabold text-retail-ink text-xs block">Rp {{ number_format($ca->current_balance, 0, ',', '.') }}</span>
                         </div>
                     </div>
                 </div>
             @empty
-                <div class="py-8 text-center text-slate-400 text-xs">Semua Cash Advance dalam kondisi lunas (tidak ada yang menggantung).</div>
+                <div class="py-8 text-center text-slate-600 text-xs">Tidak ada Cash Advance yang menggantung.</div>
             @endforelse
         </div>
 
@@ -122,11 +119,11 @@
                                 <td class="px-3 py-2.5 font-bold text-retail-ink whitespace-nowrap">{{ $ca->ca_number }}</td>
                                 <td class="px-3 py-2.5 font-sans">
                                     <span class="font-bold text-slate-800 block">{{ $ca->user->name }}</span>
-                                    <span class="block text-[11px] text-slate-400">{{ $ca->user->department }}</span>
+                                    <span class="block text-[11px] text-slate-600">{{ $ca->user->department }}</span>
                                 </td>
                                 <td class="px-3 py-2.5 font-sans min-w-[160px]">
                                     <span class="font-medium text-slate-900 block leading-snug">{{ $ca->project_name }}</span>
-                                    <span class="block text-[11px] font-mono text-slate-400">{{ $ca->project_code ?: '-' }}</span>
+                                    <span class="block text-[11px] font-mono text-slate-600">{{ $ca->project_code ?: '-' }}</span>
                                 </td>
                                 <td class="px-3 py-2.5 whitespace-nowrap">{{ $ca->disbursed_at ? $ca->disbursed_at->format('d/m/Y') : '-' }}</td>
                                 <td class="px-3 py-2.5 whitespace-nowrap">{{ $ca->due_date ? $ca->due_date->format('d/m/Y') : '-' }}</td>
@@ -153,7 +150,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="9" class="py-8 text-center text-slate-400 font-sans">Semua Cash Advance dalam kondisi lunas (tidak ada yang menggantung).</td>
+                                <td colspan="9" class="py-8 text-center text-slate-600 font-sans">Tidak ada Cash Advance yang menggantung.</td>
                             </tr>
                         @endforelse
                     </tbody>

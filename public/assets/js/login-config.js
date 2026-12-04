@@ -8,7 +8,7 @@ tailwind.config = {
             fontFamily: {
                 sans: ['"Fira Sans"', 'system-ui', 'sans-serif'],
                 heading: ['Poppins', 'sans-serif'],
-                mono: ['"Fira Sans"', 'monospace'],
+                mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
             },
             colors: {
                 brand: {

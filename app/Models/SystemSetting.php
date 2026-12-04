@@ -17,10 +17,16 @@ class SystemSetting extends Model
         'description',
     ];
 
+    protected static ?array $memoryCache = null;
+
     public static function get(string $key, $default = null)
     {
-        $setting = self::where('key', $key)->first();
-        if (!$setting) {
+        if (self::$memoryCache === null) {
+            self::$memoryCache = self::all()->keyBy('key')->all();
+        }
+
+        $setting = self::$memoryCache[$key] ?? null;
+        if (! $setting) {
             return $default;
         }
 
@@ -37,5 +43,6 @@ class SystemSetting extends Model
             ['key' => $key],
             ['value' => (string) $value]
         );
+        self::$memoryCache = null;
     }
 }

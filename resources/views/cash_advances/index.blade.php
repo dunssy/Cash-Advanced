@@ -15,7 +15,7 @@
     <div class="hidden print:block mb-6 border-b-2 border-[#050A1E] pb-3">
         <div class="flex items-center justify-between">
             <div class="flex items-center space-x-3">
-                <img src="{{ asset('assets/images/logo-original.png') }}" alt="PT Technodrives" class="h-8 w-auto">
+                <img src="{{ asset('assets/images/logo.png') }}" alt="PT Technodrives" class="h-8 w-auto">
                 <div>
                     <h1 class="text-base font-bold font-head text-[#050A1E]">PT TECHNODRIVES INDONESIA</h1>
                     <h2 class="text-xs font-semibold font-head text-[#FF3C00]">Laporan {{ auth()->user()->isKaryawan() ? 'Cash Advance Saya' : 'Daftar Cash Advance' }}</h2>
@@ -37,32 +37,25 @@
                     <i data-lucide="search" class="w-4 h-4"></i>
                 </span>
                 <input type="text" name="search" value="{{ request('search') }}"
-                    class="w-full pl-10 input-commerce text-xs sm:text-sm bg-white border border-slate-300 rounded-[12px] shadow-2xs focus:border-[#FF3C00]"
+                    class="w-full pl-10 input-commerce text-xs sm:text-sm bg-white border border-slate-300 rounded-[12px] shadow-sm focus:border-[#FF3C00]"
                     placeholder="Cari nomor CA, nama proyek, atau nama karyawan...">
             </div>
 
             <div class="w-full sm:w-56 flex-shrink-0">
-                <select name="category" onchange="this.form.submit()" class="w-full input-commerce text-xs font-head font-semibold text-slate-800 bg-white border border-slate-300 rounded-[12px] shadow-2xs">
+                <select name="category" onchange="this.form.submit()" class="w-full input-commerce text-xs font-head font-semibold text-slate-800 bg-white border border-slate-300 rounded-[12px] shadow-sm">
                     <option value="">Semua Kategori</option>
                     @foreach(\App\Models\CashAdvance::CATEGORIES as $catKey => $catLabel)
-                        @php
-                            $catIndicator = match($catKey) {
-                                'operasional_kantor' => '🟢',
-                                'kebutuhan_lapangan' => '🔴',
-                                'maintenance_barang' => '🟡',
-                                default => '•',
-                            };
-                        @endphp
                         <option value="{{ $catKey }}" {{ request('category') === $catKey ? 'selected' : '' }}>
-                            {{ $catIndicator }} {{ $catLabel }}
+                            {{ $catLabel }}
                         </option>
                     @endforeach
                 </select>
             </div>
 
             <div class="w-full sm:w-52 flex-shrink-0">
-                <select name="status" onchange="this.form.submit()" class="w-full input-commerce text-xs font-head font-semibold text-slate-800 bg-white border border-slate-300 rounded-[12px] shadow-2xs">
+                <select name="status" onchange="this.form.submit()" class="w-full input-commerce text-xs font-head font-semibold text-slate-800 bg-white border border-slate-300 rounded-[12px] shadow-sm">
                     <option value="">Semua Status</option>
+                    <option value="DRAFT" {{ request('status') === 'DRAFT' ? 'selected' : '' }}>Draf (Belum Submit)</option>
                     <option value="PENDING_APPROVAL" {{ request('status') === 'PENDING_APPROVAL' ? 'selected' : '' }}>Menunggu Persetujuan</option>
                     <option value="ACTIVE" {{ request('status') === 'ACTIVE' ? 'selected' : '' }}>Aktif (Berjalan)</option>
                     <option value="NEED_SETTLEMENT" {{ request('status') === 'NEED_SETTLEMENT' ? 'selected' : '' }}>Penyelesaian Kas</option>
@@ -73,50 +66,27 @@
             </div>
 
             <div class="flex items-center space-x-2">
-                <button type="submit" class="btn-dark py-2 px-5 flex-1 sm:flex-initial text-xs rounded-full shadow-2xs">
-                    Cari
-                </button>
                 @if(request('search') || request('status') || request('category'))
-                    <a href="{{ route('cash-advances.index') }}" class="btn-secondary py-2 px-4 text-xs rounded-full shadow-2xs">
+                    <a href="{{ route('cash-advances.index') }}" class="btn-secondary py-2 px-4 text-xs rounded-full shadow-sm">
                         Reset
                     </a>
                 @endif
-                <a href="{{ route('cash-advances.index', array_merge(request()->query(), ['export' => 'docx'])) }}" class="btn-secondary py-2 px-4 text-xs inline-flex items-center gap-1.5 rounded-full shadow-2xs" title="Cetak Laporan Word (.docx)">
+                <a href="{{ route('cash-advances.index', array_merge(request()->query(), ['export' => 'docx'])) }}" class="btn-secondary py-2 px-4 text-xs inline-flex items-center gap-1.5 rounded-full shadow-sm" title="Cetak Laporan Word (.docx)">
                     <i data-lucide="printer" class="w-3.5 h-3.5 text-[#FF3C00]"></i>
                     <span>Laporan CA</span>
                 </a>
                 @if(auth()->user()->isFinance() || auth()->user()->isDirektur() || auth()->user()->isSuperAdmin())
-                    <a href="{{ route('soft-deletes.index') }}" class="btn-secondary py-2 px-4 text-xs inline-flex items-center gap-1.5 rounded-full shadow-2xs" title="Arsip Data Terhapus">
+                    <a href="{{ route('soft-deletes.index') }}" class="btn-secondary py-2 px-4 text-xs inline-flex items-center gap-1.5 rounded-full shadow-sm" title="Arsip Data Terhapus">
                         <i data-lucide="archive" class="w-3.5 h-3.5 text-[#FF3C00]"></i>
                         <span>Arsip Terhapus</span>
                     </a>
                 @endif
             </div>
         </form>
-
-        <!-- Badge Filter Cepat Kategori (Berwarna per Kebutuhan) -->
-        <div class="flex flex-wrap items-center gap-2 mt-2.5">
-            <span class="text-[11px] font-head font-bold uppercase tracking-wider text-slate-500">Kategori:</span>
-            <a href="{{ route('cash-advances.index', request()->except(['category', 'page'])) }}"
-                class="badge-retail text-[11px] font-head font-bold transition {{ !request('category') ? 'bg-[#050A1E] text-white border-[#050A1E]' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50' }}">
-                Semua
-            </a>
-            @foreach(\App\Models\CashAdvance::CATEGORIES as $catKey => $catLabel)
-                @php
-                    $style = \App\Models\CashAdvance::CATEGORY_STYLES[$catKey];
-                    $isActiveCat = request('category') === $catKey;
-                @endphp
-                <a href="{{ route('cash-advances.index', array_merge(request()->except(['page']), ['category' => $catKey])) }}"
-                    class="badge-retail text-[11px] font-head font-bold inline-flex items-center gap-1.5 transition {{ $isActiveCat ? $style['badge_pill'] . ' shadow-xs' : $style['badge'] . ' hover:opacity-90' }}">
-                    <span class="w-2 h-2 rounded-full {{ $isActiveCat ? 'bg-white' : $style['dot'] }}"></span>
-                    <span>{{ $style['color_name'] }} &bull; {{ $catLabel }}</span>
-                </a>
-            @endforeach
-        </div>
     </div>
 
     <!-- Table & Mobile Cards -->
-    <div class="card-commerce overflow-hidden">
+    <div id="live-search-results" class="card-commerce overflow-hidden transition-opacity duration-150">
         <!-- Mobile Card List View (md:hidden - Tidak perlu geser horizontal) -->
         <div class="md:hidden divide-y divide-slate-100">
             @forelse($cashAdvances as $ca)
@@ -127,6 +97,7 @@
                                 {{ $ca->ca_number }}
                             </span>
                             <span class="badge-retail text-xs
+                                {{ $ca->status === 'DRAFT' ? 'bg-slate-100 text-slate-700 border-slate-300' : '' }}
                                 {{ $ca->status === 'PENDING_APPROVAL' ? ($ca->approved_by ? 'bg-sky-50 text-sky-800 border-sky-300' : 'badge-pending-approval') : '' }}
                                 {{ $ca->status === 'REJECTED' ? 'badge-rejected' : '' }}
                                 {{ $ca->status === 'ACTIVE' ? 'badge-active' : '' }}
@@ -134,6 +105,7 @@
                                 {{ $ca->status === 'PENDING_VERIFICATION' ? 'badge-pending-verification' : '' }}
                                 {{ $ca->status === 'CLOSED' ? 'badge-closed' : '' }}
                             ">
+                                @if($ca->status === 'DRAFT') Draf (Belum Submit) @endif
                                 @if($ca->status === 'PENDING_APPROVAL')
                                     {{ $ca->approved_by ? 'Disetujui Direktur • Menunggu Transfer' : ($ca->atasan_approved_by ? 'Disetujui Atasan • Menunggu Direktur' : 'Menunggu Persetujuan') }}
                                 @endif
@@ -152,10 +124,8 @@
                                 <span>&bull;</span>
                                 <span>{{ $ca->user->department ?: 'Staff' }}</span>
                                 @if($ca->category)
-                                    <span class="badge-retail text-[11px] inline-flex items-center gap-1.5 {{ $ca->category_badge_classes }}">
-                                        <span class="w-2 h-2 rounded-full {{ $ca->category_dot_class }}"></span>
-                                        <span>{{ $ca->category_label }}</span>
-                                    </span>
+                                    <span>&bull;</span>
+                                    <span class="text-slate-600">{{ $ca->category_label }}</span>
                                 @endif
                             </div>
                         </div>
@@ -175,34 +145,41 @@
                         </div>
                     </a>
 
+                    @php
+                        $durStart = $ca->project_start_date ?? $ca->disbursed_at ?? $ca->created_at;
+                        $durEnd = $ca->due_date ?? ($ca->status === 'CLOSED' ? $ca->closed_at : null);
+                    @endphp
                     <div class="flex items-center justify-between pt-2 border-t border-slate-100 font-head gap-2">
                         <div>
+                            <span class="text-xs text-slate-800 font-mono font-semibold block">
+                                {{ $durStart ? $durStart->format('d/m/Y') : '-' }} - {{ $durEnd ? $durEnd->format('d/m/Y') : '-' }}
+                            </span>
                             @if($ca->status === 'ACTIVE' || $ca->status === 'NEED_SETTLEMENT')
                                 @if($ca->is_overdue)
-                                    <span class="badge-retail bg-rose-100 text-rose-800 border-rose-300 font-bold text-xs">Lewat Jatuh Tempo</span>
-                                @else
-                                    <span class="text-xs text-slate-600">Durasi: <strong class="text-slate-900 font-mono">{{ $ca->days_remaining }} hari</strong></span>
+                                    <span class="badge-retail bg-rose-100 text-rose-800 border-rose-300 font-bold text-[11px] mt-0.5">Lewat Jatuh Tempo</span>
+                                @elseif($durEnd)
+                                    <span class="text-[11px] text-slate-500">{{ $ca->days_remaining }} hari tersisa</span>
                                 @endif
                             @elseif($ca->status === 'CLOSED')
-                                <span class="text-xs text-slate-500 font-semibold inline-flex items-center gap-1">
-                                    <i data-lucide="check-circle" class="w-3.5 h-3.5 text-emerald-600"></i>
+                                <span class="text-[11px] text-emerald-700 font-semibold inline-flex items-center gap-1 mt-0.5">
+                                    <i data-lucide="check-circle" class="w-3 h-3"></i>
                                     <span>Selesai</span>
                                 </span>
-                            @else
-                                <span class="text-slate-400 text-xs">-</span>
+                            @elseif($ca->planned_duration_days !== null)
+                                <span class="text-[11px] text-slate-500">{{ $ca->planned_duration_days }} hari</span>
                             @endif
                         </div>
-                        <div class="flex items-center gap-1.5">
+                        <div class="flex items-center gap-2">
                             @if($ca->canBeSoftDeletedBy(auth()->user()))
                                 <button type="button"
                                     @click="showDeleteCaModal = true; deleteCaId = {{ $ca->id }}; deleteCaNumber = {{ \Illuminate\Support\Js::from($ca->ca_number) }}; deleteCaProject = {{ \Illuminate\Support\Js::from($ca->project_name) }}"
-                                    class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-600 hover:text-white text-xs font-head font-bold transition"
+                                    class="inline-flex items-center justify-center gap-1 min-h-[44px] px-3.5 py-2 rounded-[10px] bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-600 hover:text-white text-xs font-head font-bold transition"
                                     title="Hapus Cash Advance">
-                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5" aria-hidden="true"></i>
                                     <span>Hapus</span>
                                 </button>
                             @endif
-                            <a href="{{ route('cash-advances.show', $ca) }}" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#050A1E] text-white text-xs font-head font-bold shadow-sm group-hover:bg-[#FF3C00] transition">
+                            <a href="{{ route('cash-advances.show', $ca) }}" class="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-[10px] bg-[#050A1E] text-white text-xs font-head font-bold shadow-sm group-hover:bg-[#FF3C00] transition">
                                 <span>Buka CA</span>
                                 <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
                             </a>
@@ -211,14 +188,14 @@
                 </div>
             @empty
                 <div class="py-12 text-center text-[#7A7A7A] text-sm font-body">
-                    Tidak ada data Cash Advance yang sesuai kriteria pencarian.
+                    Tidak ada Cash Advance yang cocok dengan pencarian.
                 </div>
             @endforelse
         </div>
 
         <!-- Desktop Table View (hidden md:block) -->
-        <div class="hidden md:block overflow-x-auto">
-            <table class="w-full text-left text-sm table-technodrives">
+        <div class="hidden md:block">
+            <table class="w-full text-left text-xs table-technodrives [&_th]:!px-3 [&_td]:!px-3">
                 <thead>
                     <tr>
                         @if(!auth()->user()->isKaryawan())
@@ -229,7 +206,7 @@
                         <th class="text-right whitespace-nowrap">Sisa Saldo</th>
                         <th class="text-center whitespace-nowrap">Durasi</th>
                         <th class="text-center whitespace-nowrap">Status</th>
-                        <th class="text-center whitespace-nowrap no-print">Aksi</th>
+                        <th class="text-center whitespace-nowrap">Aksi</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -239,9 +216,9 @@
                                 <td class="font-head font-bold text-[#050A1E] whitespace-nowrap">
                                     {{ $ca->ca_number }}
                                 </td>
-                                <td class="whitespace-nowrap">
-                                    <span class="font-head font-bold text-[#050A1E] block">{{ $ca->user->name }}</span>
-                                    <span class="block text-xs text-[#7A7A7A] font-body">{{ $ca->user->department }}</span>
+                                <td class="max-w-[170px]">
+                                    <span class="font-head font-bold text-[#050A1E] block truncate">{{ $ca->user->name }}</span>
+                                    <span class="block text-[11px] text-[#7A7A7A] font-body truncate" title="{{ $ca->user->department }}">{{ $ca->user->department }}</span>
                                 </td>
                             @endif
                             <td>
@@ -258,10 +235,7 @@
                                                 <span class="text-xs font-mono text-[#7A7A7A]">{{ $ca->project_code }}</span>
                                             @endif
                                             @if($ca->category)
-                                                <span class="badge-retail text-[11px] inline-flex items-center gap-1.5 {{ $ca->category_badge_classes }}">
-                                                    <span class="w-2 h-2 rounded-full {{ $ca->category_dot_class }}"></span>
-                                                    <span>{{ $ca->category_label }}</span>
-                                                </span>
+                                                <span class="text-xs text-slate-600">&bull; {{ $ca->category_label }}</span>
                                             @endif
                                         </div>
                                     @endif
@@ -270,10 +244,7 @@
                                     <div class="flex items-center gap-2 mt-0.5 flex-wrap">
                                         <span class="text-xs font-head text-[#7A7A7A]">{{ $ca->project_code ?: '-' }}</span>
                                         @if($ca->category)
-                                            <span class="badge-retail text-[11px] inline-flex items-center gap-1.5 {{ $ca->category_badge_classes }}">
-                                                <span class="w-2 h-2 rounded-full {{ $ca->category_dot_class }}"></span>
-                                                <span>{{ $ca->category_label }}</span>
-                                            </span>
+                                            <span class="text-xs text-slate-600">&bull; {{ $ca->category_label }}</span>
                                         @endif
                                     </div>
                                 @endif
@@ -290,21 +261,29 @@
                                     Rp {{ number_format($ca->current_balance, 0, ',', '.') }}
                                 @endif
                             </td>
+                            @php
+                                $durStart = $ca->project_start_date ?? $ca->disbursed_at ?? $ca->created_at;
+                                $durEnd = $ca->due_date ?? ($ca->status === 'CLOSED' ? $ca->closed_at : null);
+                            @endphp
                             <td class="text-center font-head whitespace-nowrap">
+                                <span class="text-[#050A1E] font-mono font-semibold text-xs block">
+                                    {{ $durStart ? $durStart->format('d/m/Y') : '-' }} - {{ $durEnd ? $durEnd->format('d/m/Y') : '-' }}
+                                </span>
                                 @if($ca->status === 'ACTIVE' || $ca->status === 'NEED_SETTLEMENT')
                                     @if($ca->is_overdue)
-                                        <span class="badge-retail badge-rejected">Lewat Jatuh Tempo</span>
-                                    @else
-                                        <span class="text-[#050A1E] font-semibold text-xs">{{ $ca->days_remaining }} hr</span>
+                                        <span class="badge-retail badge-rejected mt-1">Lewat Jatuh Tempo</span>
+                                    @elseif($durEnd)
+                                        <span class="text-[#7A7A7A] text-[11px] block mt-0.5">{{ $ca->days_remaining }} hr tersisa</span>
                                     @endif
                                 @elseif($ca->status === 'CLOSED')
-                                    <span class="text-[#7A7A7A] text-xs">Selesai</span>
-                                @else
-                                    <span class="text-[#7A7A7A] text-xs">-</span>
+                                    <span class="text-emerald-700 text-[11px] font-semibold block mt-0.5">Selesai</span>
+                                @elseif($ca->planned_duration_days !== null)
+                                    <span class="text-[#7A7A7A] text-[11px] block mt-0.5">{{ $ca->planned_duration_days }} hr</span>
                                 @endif
                             </td>
                             <td class="text-center whitespace-nowrap">
                                 <span class="badge-retail
+                                    {{ $ca->status === 'DRAFT' ? 'bg-slate-100 text-slate-700 border-slate-300' : '' }}
                                     {{ $ca->status === 'PENDING_APPROVAL' ? ($ca->approved_by ? 'bg-sky-50 text-sky-800 border-sky-300' : 'badge-pending-approval') : '' }}
                                     {{ $ca->status === 'REJECTED' ? 'badge-rejected' : '' }}
                                     {{ $ca->status === 'ACTIVE' ? 'badge-active' : '' }}
@@ -312,6 +291,7 @@
                                     {{ $ca->status === 'PENDING_VERIFICATION' ? 'badge-pending-verification' : '' }}
                                     {{ $ca->status === 'CLOSED' ? 'badge-closed' : '' }}
                                 ">
+                                    @if($ca->status === 'DRAFT') Draf (Belum Submit) @endif
                                     @if($ca->status === 'PENDING_APPROVAL')
                                         {{ $ca->approved_by ? 'Disetujui Direktur • Menunggu Transfer' : ($ca->atasan_approved_by ? 'Disetujui Atasan • Menunggu Direktur' : 'Menunggu Persetujuan') }}
                                     @endif
@@ -324,16 +304,16 @@
                             </td>
                             <td class="text-center whitespace-nowrap no-print">
                                 <div class="inline-flex items-center justify-center gap-1.5">
-                                    <a href="{{ route('cash-advances.show', $ca) }}" class="btn-secondary py-1.5 px-4 text-xs inline-flex items-center space-x-1 rounded-full">
+                                    <a href="{{ route('cash-advances.show', $ca) }}" class="btn-secondary py-1 px-3 text-xs inline-flex items-center space-x-1">
                                         <span>Detail</span>
                                         <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
                                     </a>
                                     @if($ca->canBeSoftDeletedBy(auth()->user()))
                                         <button type="button"
                                             @click="showDeleteCaModal = true; deleteCaId = {{ $ca->id }}; deleteCaNumber = {{ \Illuminate\Support\Js::from($ca->ca_number) }}; deleteCaProject = {{ \Illuminate\Support\Js::from($ca->project_name) }}"
-                                            class="p-1.5 text-rose-600 hover:bg-rose-50 rounded-full border border-rose-200 transition"
-                                            title="Hapus Cash Advance">
-                                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                            class="min-w-[44px] min-h-[44px] md:min-w-[36px] md:min-h-[36px] inline-flex items-center justify-center p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg border border-rose-200 transition"
+                                            title="Hapus Cash Advance" aria-label="Hapus Cash Advance {{ $ca->ca_number }}">
+                                            <i data-lucide="trash-2" class="w-3.5 h-3.5" aria-hidden="true"></i>
                                         </button>
                                     @endif
                                 </div>
@@ -342,7 +322,7 @@
                     @empty
                         <tr>
                             <td colspan="{{ auth()->user()->isKaryawan() ? 5 : 7 }}" class="py-12 text-center text-[#7A7A7A] text-sm font-body">
-                                Tidak ada data Cash Advance yang sesuai kriteria pencarian.
+                                Tidak ada Cash Advance yang cocok dengan pencarian.
                             </td>
                         </tr>
                     @endforelse
@@ -359,6 +339,8 @@
 
     <!-- Modal Soft Delete Cash Advance -->
     <div x-show="showDeleteCaModal" x-cloak
+        @keydown.escape.window="showDeleteCaModal = false"
+        role="dialog" aria-modal="true" aria-labelledby="delete-ca-modal-title"
         x-transition:enter="transition ease-out duration-200"
         x-transition:enter-start="opacity-0"
         x-transition:enter-end="opacity-100"
@@ -373,23 +355,23 @@
             x-transition:leave="transition ease-in duration-150 transform"
             x-transition:leave-start="opacity-100 scale-100 translate-y-0"
             x-transition:leave-end="opacity-0 scale-95 translate-y-2"
-            class="card-commerce max-w-md w-full p-6 shadow-2xl">
-            <h3 class="text-base font-bold text-rose-700 mb-1">Hapus Cash Advance</h3>
-            <p class="text-xs font-mono text-slate-600 mb-2" x-text="deleteCaNumber + ' — ' + deleteCaProject"></p>
+            class="card-commerce max-w-md w-full p-4 sm:p-6 max-h-[90dvh] overflow-y-auto shadow-lg">
+            <h3 id="delete-ca-modal-title" class="text-base font-bold text-rose-700 mb-1">Hapus Cash Advance</h3>
+            <p class="text-xs font-mono text-slate-600 mb-2" x-text="deleteCaNumber + ' - ' + deleteCaProject"></p>
             <p class="text-xs text-slate-500 mb-4 leading-relaxed">
-                Data ini akan dipindahkan ke Arsip, bukan dihapus permanen. Jika diperlukan, data dapat dipulihkan dari menu Arsip.
+                Dipindahkan ke Arsip.
             </p>
 
             <form :action="'/cash-advances/' + deleteCaId" method="POST" class="space-y-4">
                 @csrf
                 @method('DELETE')
                 <div>
-                    <label class="block text-xs font-bold text-slate-800 uppercase mb-1">Alasan Penghapusan <span class="text-rose-500">*</span></label>
-                    <textarea name="delete_reason" rows="3" required minlength="5" class="w-full input-commerce text-xs" placeholder="Jelaskan alasan penghapusan dokumen CA ini (minimal 5 karakter)..."></textarea>
+                    <label for="delete-ca-reason" class="block text-xs font-bold text-slate-800 uppercase mb-1">Alasan Penghapusan <span class="text-rose-500">*</span></label>
+                    <textarea id="delete-ca-reason" name="delete_reason" rows="3" required class="w-full input-commerce text-xs" placeholder="Jelaskan alasan penghapusan dokumen CA ini..."></textarea>
                 </div>
-                <div class="flex justify-end space-x-2 pt-2 border-t border-slate-100">
-                    <button type="button" @click="showDeleteCaModal = false" class="btn-secondary py-1.5 px-3 text-xs">Batal</button>
-                    <button type="submit" class="btn-danger text-xs py-1.5 px-3.5">Konfirmasi Hapus</button>
+                <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                    <button type="button" @click="showDeleteCaModal = false" class="btn-secondary min-h-[44px] sm:min-h-[36px] py-2 px-4 text-xs">Batal</button>
+                    <button type="submit" class="btn-danger min-h-[44px] sm:min-h-[36px] text-xs py-2 px-4">Konfirmasi Hapus</button>
                 </div>
             </form>
         </div>

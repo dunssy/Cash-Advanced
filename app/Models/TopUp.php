@@ -15,6 +15,7 @@ class TopUp extends Model
         'user_id',
         'amount',
         'reason',
+        'rab_items',
         'status',
         'requires_direktur_approval',
         'approved_by_atasan',
@@ -38,6 +39,7 @@ class TopUp extends Model
     {
         return [
             'amount' => 'decimal:2',
+            'rab_items' => 'array',
             'requires_direktur_approval' => 'boolean',
             'atasan_approved_at' => 'datetime',
             'finance_approved_at' => 'datetime',
@@ -93,7 +95,7 @@ class TopUp extends Model
     public function canBeSoftDeletedBy(User $user): bool
     {
         $ca = $this->cashAdvance;
-        if (!$ca || $ca->status === 'CLOSED') {
+        if (! $ca || $ca->status === 'CLOSED') {
             return false;
         }
 

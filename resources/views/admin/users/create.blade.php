@@ -13,7 +13,7 @@
         </a>
     </div>
 
-    <div class="card-commerce p-6 sm:p-7 w-full">
+    <div class="card-commerce p-4 sm:p-6 lg:p-7 w-full">
         <form action="{{ route('admin.users.store') }}" method="POST" class="space-y-4">
             @csrf
 
@@ -58,13 +58,18 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs font-bold text-retail-ink uppercase tracking-wider mb-1">Atasan Langsung</label>
-                    <select name="manager_id" class="w-full input-commerce">
-                        <option value="">-- Tanpa Atasan (Direksi) --</option>
+                    <label class="block text-xs font-bold text-retail-ink uppercase tracking-wider mb-1">Pasangkan Atasan Langsung</label>
+                    <div class="border border-slate-200 rounded-xl p-2.5 bg-slate-50 max-h-40 overflow-y-auto space-y-1.5">
                         @foreach($managers as $mgr)
-                            <option value="{{ $mgr->id }}">{{ $mgr->name }} ({{ $mgr->role }})</option>
+                            <label class="flex items-center gap-2 text-xs text-slate-800 cursor-pointer hover:bg-white px-2 py-1 rounded-lg">
+                                <input type="checkbox" name="manager_ids[]" value="{{ $mgr->id }}"
+                                    {{ in_array($mgr->id, old('manager_ids', [])) ? 'checked' : '' }}
+                                    class="rounded border-slate-300 text-[#FF3C00] focus:ring-[#FF3C00]">
+                                <span class="font-semibold">{{ $mgr->name }}</span>
+                                <span class="text-[11px] text-slate-400">({{ $mgr->role }})</span>
+                            </label>
                         @endforeach
-                    </select>
+                    </div>
                 </div>
             </div>
 
@@ -88,10 +93,10 @@
             }" class="space-y-2 pt-2 border-t border-slate-100">
                 <input type="hidden" name="departments" value="">
                 <div class="flex items-center justify-between">
-                    <label class="block text-xs font-bold text-retail-ink uppercase tracking-wider">
-                        Departemen <span class="text-[#FF3C00] font-normal normal-case text-xs">(Maks. 10 Divisi)</span>
+                    <label class="block text-xs font-bold text-retail-ink">
+                        Departemen
                     </label>
-                    <span class="text-xs font-mono px-2 py-0.5 rounded-full font-bold"
+                    <span class="text-xs font-mono px-2 py-0.5 rounded-[6px] font-bold"
                         :class="tags.length >= maxTags ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'"
                         x-text="'# ' + tags.length + ' / ' + maxTags + ' Divisi'">
                     </span>
@@ -103,30 +108,30 @@
                         <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-mono font-medium bg-[#050A1E] text-white shadow-sm border border-[#050A1E]">
                             <span class="text-[#FFC704] font-bold">#</span>
                             <span x-text="tag"></span>
-                            <button type="button" @click="removeTag(index)" class="text-slate-400 hover:text-[#FF3C00] ml-1 transition font-bold" title="Hapus tag">&times;</button>
+                            <button type="button" @click="removeTag(index)" class="text-slate-300 hover:text-[#FF3C00] ml-1 p-1.5 -mr-1 inline-flex items-center justify-center min-w-[28px] min-h-[28px] transition font-bold" title="Hapus tag" :aria-label="'Hapus tag ' + tag"><span aria-hidden="true">&times;</span></button>
                             <input type="hidden" name="departments[]" :value="tag">
                         </span>
                     </template>
-                    <div x-show="tags.length === 0" class="inline-flex items-center space-x-1.5 py-0.5 px-2 rounded bg-white text-slate-400 font-mono text-xs border border-dashed border-slate-300">
+                    <div x-show="tags.length === 0" class="inline-flex items-center space-x-1.5 py-0.5 px-2 rounded bg-white text-slate-600 font-mono text-xs border border-dashed border-slate-300">
                         <span class="font-bold">#</span>
                         <span class="font-sans italic">Tidak ada tag</span>
                     </div>
                 </div>
 
                 <!-- Input to Add New Tag -->
-                <div class="flex items-center gap-2">
-                    <div class="relative flex-1">
-                        <span class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 font-mono font-bold text-xs">
+                <div class="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                    <div class="relative flex-1 min-w-0 w-full sm:w-auto">
+                        <span class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-500 font-mono font-bold text-xs">
                             #
                         </span>
                         <input type="text" x-model="newTag" @keydown.enter.prevent="addTag()"
-                            placeholder="Ketik nama divisi lalu tekan Enter atau klik Tambah Tag..."
+                            placeholder="Nama divisi..."
                             :disabled="tags.length >= maxTags"
                             class="w-full input-commerce text-xs py-1.5 pl-6 disabled:bg-slate-100 disabled:cursor-not-allowed">
                     </div>
                     <button type="button" @click="addTag()"
                         :disabled="tags.length >= maxTags || !newTag.trim()"
-                        class="px-3 py-1.5 bg-[#161A2B] hover:bg-[#FF3C00] text-white text-xs font-bold rounded-lg transition flex items-center space-x-1.5 disabled:opacity-40 disabled:hover:bg-[#161A2B] disabled:cursor-not-allowed cursor-pointer flex-shrink-0 shadow-sm">
+                        class="min-h-[44px] sm:min-h-[38px] px-3 py-2 bg-[#161A2B] hover:bg-[#FF3C00] text-white text-xs font-bold rounded-lg transition flex items-center space-x-1.5 disabled:opacity-40 disabled:hover:bg-[#161A2B] disabled:cursor-not-allowed cursor-pointer flex-shrink-0 shadow-sm">
                         <i data-lucide="plus" class="w-3.5 h-3.5"></i>
                         <span>Tambah Tag</span>
                     </button>
@@ -134,8 +139,8 @@
             </div>
 
             <!-- Bank Details for Reimbursements -->
-            <div class="p-4 bg-slate-50 rounded-[15px] border border-retail-surface space-y-2">
-                <span class="text-xs font-bold text-retail-ink uppercase block tracking-wide">Rekening Bank Karyawan (Reimbursement)</span>
+            <div class="pt-3 border-t border-slate-100 space-y-2">
+                <span class="text-xs font-bold text-retail-ink block">Rekening Bank Karyawan (Reimbursement)</span>
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     <div>
                         <input type="text" name="bank_name" value="{{ old('bank_name') }}" placeholder="Bank (BCA, Mandiri, BNI)" class="w-full input-commerce text-xs py-1.5 font-mono">

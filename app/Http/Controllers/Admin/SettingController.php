@@ -9,64 +9,83 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /**
- * Class SettingController
- *
- * Mengelola konfigurasi parameter global sistem Cash Advance & Settlement PT Technodrive.
- *
- * Controller ini secara eksklusif dikhususkan untuk Super Admin (Admin IT) guna mengatur
- * parameter bisnis kritis seperti:
- * - Batas durasi maksimal masa aktif Cash Advance (default: 60 hari).
- * - Ambang batas nominal pengajuan Top-Up yang memerlukan persetujuan Direktur.
- * - Ambang batas persentase Top-Up terhadap nilai awal CA (default: 50%).
- * - Batas frekuensi pengajuan Top-Up sebelum eskalasi ke Direktur (default: 2 kali).
- * - Ambang batas peringatan saldo menipis (default: 20%).
- *
- * @package App\Http\Controllers\Admin
+ * Mengelola konfigurasi parameter global sistem (khusus Super Admin).
  */
 class SettingController extends Controller
 {
-    /**
-     * Menampilkan halaman konfigurasi parameter sistem.
-     *
-     * Memastikan hanya pengguna dengan hak akses Super Admin yang dapat membuka halaman ini,
-     * lalu mengambil seluruh daftar pengaturan sistem dari tabel SystemSetting.
-     *
-     * @return \Illuminate\View\View
-     */
     public function index(): View
     {
-        // 1. Verifikasi hak akses Super Admin
         $this->ensureSuperAdmin();
 
-        // 2. Ambil seluruh data konfigurasi sistem
+        // Pastikan pengaturan Google OAuth tersedia di SystemSetting
+        $oauthDefaults = [
+            [
+                'key' => 'google_oauth_enabled',
+                'value' => '1',
+                'type' => 'boolean',
+                'label' => 'Aktifkan Login Google OAuth (SSO)',
+                'description' => 'Menampilkan atau menyembunyikan tombol Masuk dengan Google pada halaman login.',
+            ],
+            [
+                'key' => 'google_oauth_client_id',
+                'value' => '',
+                'type' => 'text',
+                'label' => 'Google OAuth Client ID (Opsional)',
+                'description' => 'Kosongkan untuk menggunakan GOOGLE_CLIENT_ID dari berkas .env.',
+            ],
+            [
+                'key' => 'google_oauth_client_secret',
+                'value' => '',
+                'type' => 'secret',
+                'label' => 'Google OAuth Client Secret (Opsional)',
+                'description' => 'Kosongkan jika tidak diubah atau ingin memakai GOOGLE_CLIENT_SECRET dari .env.',
+            ],
+            [
+                'key' => 'google_oauth_redirect_uri',
+                'value' => '',
+                'type' => 'text',
+                'label' => 'Google OAuth Redirect URI (Opsional)',
+                'description' => 'Kosongkan untuk menggunakan GOOGLE_REDIRECT_URI dari berkas .env.',
+            ],
+            [
+                'key' => 'whatsapp_enabled',
+                'value' => '1',
+                'type' => 'boolean',
+                'label' => 'Aktifkan Notifikasi Bot WhatsApp',
+                'description' => 'Mengirim notifikasi pengajuan dan persetujuan CA/Top-Up ke WhatsApp Atasan, Direktur, dan Karyawan.',
+            ],
+            [
+                'key' => 'whatsapp_api_url',
+                'value' => 'http://127.0.0.1:3001/send',
+                'type' => 'text',
+                'label' => 'URL Endpoint Bot WhatsApp',
+                'description' => 'Alamat API bot WhatsApp lokal (default: http://127.0.0.1:3001/send).',
+            ],
+            [
+                'key' => 'whatsapp_api_token',
+                'value' => '',
+                'type' => 'secret',
+                'label' => 'Token API Bot WhatsApp (Opsional)',
+                'description' => 'Kosongkan jika bot lokal berjalan tanpa WA_BOT_TOKEN.',
+            ],
+        ];
+
+        foreach ($oauthDefaults as $def) {
+            SystemSetting::firstOrCreate(['key' => $def['key']], $def);
+        }
+
         $settings = SystemSetting::all();
 
-        // 3. Tampilkan antarmuka manajemen konfigurasi
         return view('admin.settings.index', compact('settings'));
     }
 
-    /**
-     * Menyimpan pembaruan konfigurasi parameter sistem.
-     *
-     * Alur kerja:
-     * 1. Memverifikasi hak akses Super Admin.
-     * 2. Merekam konfigurasi nilai lama (old values) untuk keperluan perbandingan jejak audit.
-     * 3. Melakukan pembaruan nilai setiap kunci pengaturan (key-value pair) ke basis data.
-     * 4. Mengambil konfigurasi nilai baru (new values).
-     * 5. Mencatat aktivitas pembaruan konfigurasi ke dalam AuditLog secara permanen.
-     * 6. Mengalihkan kembali pengguna disertai notifikasi keberhasilan.
-     *
-     * @param  \Illuminate\Http\Request  $request Objek HTTP Request yang memuat array data pengaturan.
-     * @return \Illuminate\Http\RedirectResponse
-     */
     public function update(Request $request): RedirectResponse
     {
-        // 1. Verifikasi hak akses Super Admin
         $this->ensureSuperAdmin();
 
-        // 2. Validasi input pengaturan sesuai tipe data dan batas nilai aman
         $validated = $request->validate([
             'settings' => ['required', 'array'],
             'settings.max_ca_duration_days' => ['nullable', 'integer', 'min:1', 'max:365'],
@@ -79,31 +98,47 @@ class SettingController extends Controller
             'settings.company_bank_name' => ['nullable', 'string', 'max:100'],
             'settings.company_bank_account' => ['nullable', 'string', 'max:50'],
             'settings.company_bank_holder' => ['nullable', 'string', 'max:100'],
+            'settings.google_oauth_enabled' => ['nullable', 'in:0,1'],
+            'settings.google_oauth_client_id' => ['nullable', 'string', 'max:255'],
+            'settings.google_oauth_client_secret' => ['nullable', 'string', 'max:255'],
+            'settings.google_oauth_redirect_uri' => ['nullable', 'string', 'max:255'],
+            'settings.whatsapp_enabled' => ['nullable', 'in:0,1'],
+            'settings.whatsapp_api_url' => ['nullable', 'url:http,https', 'max:255'],
+            'settings.whatsapp_api_token' => ['nullable', 'string', 'max:255'],
         ]);
 
         $settingsData = $validated['settings'];
+        $secretKeys = ['google_oauth_client_secret', 'whatsapp_api_token'];
+        $redactSecrets = static function (array $values) use ($secretKeys): array {
+            foreach ($secretKeys as $secretKey) {
+                if (array_key_exists($secretKey, $values)) {
+                    $values[$secretKey] = ($values[$secretKey] !== null && $values[$secretKey] !== '') ? '[REDACTED]' : '';
+                }
+            }
 
-        // 3. Rekam nilai konfigurasi saat ini sebelum diperbarui (Audit Trail baseline)
-        $oldValues = SystemSetting::all()->pluck('value', 'key')->toArray();
+            return $values;
+        };
 
-        // 4. Perbarui nilai setiap parameter pengaturan di basis data
+        // Sensor secret agar tidak tercatat plaintext di AuditLog
+        $oldValues = $redactSecrets(SystemSetting::all()->pluck('value', 'key')->toArray());
+
         foreach ($settingsData as $key => $value) {
-            SystemSetting::where('key', $key)->update(['value' => $value]);
+            if (in_array($key, $secretKeys, true) && ($value === null || $value === '')) {
+                continue;
+            }
+            SystemSetting::where('key', $key)->update(['value' => (string) ($value ?? '')]);
         }
 
-        // 5. Rekam nilai konfigurasi terbaru setelah pembaruan disimpan
-        $newValues = SystemSetting::all()->pluck('value', 'key')->toArray();
+        $newValues = $redactSecrets(SystemSetting::all()->pluck('value', 'key')->toArray());
 
-        // 6. Catat perubahan konfigurasi global ke dalam tabel AuditLog
         AuditLog::record(
             'CONFIG_UPDATED',
             null,
-            "Konfigurasi sistem diperbarui oleh Super Admin.",
+            'Konfigurasi sistem diperbarui oleh Super Admin.',
             $oldValues,
             $newValues
         );
 
-        // 7. Kembalikan ke halaman sebelumnya dengan pesan notifikasi sukses
         return back()->with('success', 'Konfigurasi sistem berhasil diperbarui.');
     }
 
@@ -113,12 +148,11 @@ class SettingController extends Controller
      * Jika pengguna bukan Super Admin, eksekusi akan langsung dihentikan
      * dengan melempar HTTP 403 Forbidden Error.
      *
-     * @return void
-     * @throws \Symfony\Component\HttpKernel\Exception\HttpException
+     * @throws HttpException
      */
     private function ensureSuperAdmin(): void
     {
-        if (!Auth::user()->isSuperAdmin()) {
+        if (! Auth::user()->isSuperAdmin()) {
             abort(403, 'Akses ditolak: Halaman ini hanya dapat diakses oleh Super Admin.');
         }
     }

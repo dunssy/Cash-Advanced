@@ -13,6 +13,7 @@ class User extends Authenticatable
     protected $fillable = [
         'name',
         'email',
+        'google_id',
         'password',
         'role',
         'manager_id',
@@ -47,6 +48,66 @@ class User extends Authenticatable
     public function subordinates()
     {
         return $this->hasMany(User::class, 'manager_id');
+    }
+
+    public function managers()
+    {
+        return $this->belongsToMany(User::class, 'user_managers', 'user_id', 'manager_id')->withTimestamps();
+    }
+
+    public function managedSubordinates()
+    {
+        return $this->belongsToMany(User::class, 'user_managers', 'manager_id', 'user_id')->withTimestamps();
+    }
+
+    public function hasManager(int $managerId): bool
+    {
+        if ((int) $this->manager_id === $managerId) {
+            return true;
+        }
+
+        return $this->managers()->where('users.id', $managerId)->exists();
+    }
+
+    public function hasAnyAtasan(): bool
+    {
+        return $this->manager_id !== null || $this->managers()->exists();
+    }
+
+    public function hasDivisionTag(): bool
+    {
+        return ! empty($this->departments);
+    }
+
+    public function canManageTags(): bool
+    {
+        return $this->isAtasan() || $this->isDirektur() || $this->isSuperAdmin();
+    }
+
+    public function allowedApprovers()
+    {
+        $managerIds = $this->managers()->pluck('users.id')->toArray();
+        if ($this->manager_id && ! in_array((int) $this->manager_id, $managerIds, true)) {
+            $managerIds[] = (int) $this->manager_id;
+        }
+
+        $query = self::where('role', 'atasan')
+            ->where('is_active', true)
+            ->orderBy('name');
+
+        if (! empty($managerIds)) {
+            $query->whereIn('id', $managerIds);
+        }
+
+        return $query->get();
+    }
+
+    public function allSubordinateIds(): array
+    {
+        $direct = $this->subordinates()->pluck('id')->toArray();
+        $shared = $this->managedSubordinates()->pluck('users.id')->toArray();
+
+        return array_values(array_unique(array_merge($direct, $shared)));
     }
 
     public function cashAdvances()
@@ -88,7 +149,7 @@ class User extends Authenticatable
             return $this->avatar;
         }
 
-        return asset('storage/' . ltrim($this->avatar, '/'));
+        return asset('storage/'.ltrim($this->avatar, '/'));
     }
 
     /**
@@ -98,8 +159,9 @@ class User extends Authenticatable
     {
         $words = explode(' ', trim($this->name));
         if (count($words) >= 2) {
-            return strtoupper(substr($words[0], 0, 1) . substr($words[1], 0, 1));
+            return strtoupper(substr($words[0], 0, 1).substr($words[1], 0, 1));
         }
+
         return strtoupper(substr($this->name, 0, 2));
     }
 
@@ -132,7 +194,8 @@ class User extends Authenticatable
     {
         if (is_array($value)) {
             $tags = array_slice(array_values(array_filter(array_map('trim', $value))), 0, 10);
-            $this->attributes['department'] = !empty($tags) ? json_encode($tags, JSON_UNESCAPED_UNICODE) : null;
+            $this->attributes['department'] = ! empty($tags) ? json_encode($tags, JSON_UNESCAPED_UNICODE) : null;
+
             return;
         }
 
@@ -140,15 +203,17 @@ class User extends Authenticatable
             $decoded = json_decode($value, true);
             if (is_array($decoded)) {
                 $tags = array_slice(array_values(array_filter(array_map('trim', $decoded))), 0, 10);
-                $this->attributes['department'] = !empty($tags) ? json_encode($tags, JSON_UNESCAPED_UNICODE) : null;
+                $this->attributes['department'] = ! empty($tags) ? json_encode($tags, JSON_UNESCAPED_UNICODE) : null;
+
                 return;
             }
         }
 
-        if (is_string($value) && !empty(trim($value))) {
+        if (is_string($value) && ! empty(trim($value))) {
             $parts = preg_split('/[,;]+/', $value);
             $tags = array_slice(array_values(array_filter(array_map('trim', $parts))), 0, 10);
-            $this->attributes['department'] = !empty($tags) ? json_encode($tags, JSON_UNESCAPED_UNICODE) : null;
+            $this->attributes['department'] = ! empty($tags) ? json_encode($tags, JSON_UNESCAPED_UNICODE) : null;
+
             return;
         }
 
@@ -175,6 +240,7 @@ class User extends Authenticatable
         }
 
         $parts = preg_split('/[,;]+/', $raw);
+
         return array_slice(array_values(array_filter(array_map('trim', $parts))), 0, 10);
     }
 
@@ -185,7 +251,7 @@ class User extends Authenticatable
      */
     public function getDepartmentTagsAttribute(): array
     {
-        return array_map(fn($d) => '#' . $d, $this->departments);
+        return array_map(fn ($d) => '#'.$d, $this->departments);
     }
 
     // Role check helpers
@@ -217,14 +283,14 @@ class User extends Authenticatable
     // Can this user submit a CA? All roles EXCEPT Super Admin can submit CAs ("Setiap pengguna otomatis juga berperan sebagai Karyawan untuk CA miliknya sendiri. Super Admin: Tidak boleh")
     public function canSubmitCashAdvance(): bool
     {
-        return !$this->isSuperAdmin();
+        return ! $this->isSuperAdmin();
     }
 
     // Check if user has an active CA that locks new CA creation
     public function hasActiveLock(): bool
     {
         return $this->cashAdvances()
-            ->whereNotIn('status', ['CLOSED', 'REJECTED'])
+            ->whereNotIn('status', ['DRAFT', 'CLOSED', 'REJECTED'])
             ->where('is_unlocked', false)
             ->exists();
     }
@@ -233,7 +299,7 @@ class User extends Authenticatable
     public function getActiveLockingCA()
     {
         return $this->cashAdvances()
-            ->whereNotIn('status', ['CLOSED', 'REJECTED'])
+            ->whereNotIn('status', ['DRAFT', 'CLOSED', 'REJECTED'])
             ->where('is_unlocked', false)
             ->first();
     }
@@ -241,26 +307,24 @@ class User extends Authenticatable
     // Pemisahan tugas: Who can approve CA (Atasan tahap 1, Direktur tahap 2)
     public function canApproveAtasanCA(CashAdvance $ca): bool
     {
-        if ($this->id === $ca->user_id || !$this->isAtasan()) {
+        if ($this->id === $ca->user_id || ! $this->isAtasan() || $ca->status !== 'PENDING_APPROVAL') {
             return false;
         }
 
-        if (!$ca->user->isKaryawan() || $ca->atasan_approved_by !== null || $ca->approved_by !== null) {
+        if (! $ca->user->isKaryawan() || $ca->atasan_approved_by !== null || $ca->approved_by !== null) {
             return false;
         }
 
-        return $ca->atasan_id
-            ? $ca->atasan_id === $this->id
-            : $ca->user->manager_id === $this->id;
+        return $ca->user->hasManager($this->id);
     }
 
     public function canApproveDirekturCA(CashAdvance $ca): bool
     {
-        if ($this->id === $ca->user_id || !$this->isDirektur() || $ca->approved_by !== null) {
+        if ($this->id === $ca->user_id || ! $this->isDirektur() || $ca->status !== 'PENDING_APPROVAL' || $ca->approved_by !== null) {
             return false;
         }
 
-        if ($ca->user->isAtasan() || $ca->user->isFinance()) {
+        if ($ca->user->isAtasan() || $ca->user->isFinance() || $ca->user->isDirektur()) {
             return true;
         }
 
@@ -272,7 +336,7 @@ class User extends Authenticatable
         return $this->canApproveAtasanCA($ca) || $this->canApproveDirekturCA($ca);
     }
 
-    // Hanya Atasan yang dipilih & Direktur yang berhak mengubah RAB karyawan sebelum disetujui Direktur
+    // Hanya Atasan bawahan & Direktur yang berhak mengubah RAB karyawan sebelum disetujui Direktur
     public function canEditRAB(CashAdvance $ca): bool
     {
         if ($this->id === $ca->user_id || $ca->status !== 'PENDING_APPROVAL' || $ca->approved_by !== null) {
@@ -284,9 +348,7 @@ class User extends Authenticatable
         }
 
         if ($this->isAtasan() && $ca->atasan_approved_by === null) {
-            return $ca->atasan_id
-                ? $ca->atasan_id === $this->id
-                : $ca->user->manager_id === $this->id;
+            return $ca->user->hasManager($this->id);
         }
 
         return false;
