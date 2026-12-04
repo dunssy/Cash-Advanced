@@ -43,7 +43,7 @@ class Expense extends Model
     {
         return [
             'transaction_date' => 'date',
-            'amount' => 'integer',
+            'amount' => 'decimal:2',
             'is_talangan' => 'boolean',
             'is_lost_receipt' => 'boolean',
             'is_late' => 'boolean',
@@ -94,7 +94,7 @@ class Expense extends Model
     public function canBeSoftDeletedBy(User $user): bool
     {
         $ca = $this->cashAdvance;
-        if (!$ca || $ca->status === 'CLOSED') {
+        if (! $ca || $ca->status === 'CLOSED') {
             return false;
         }
 
@@ -104,7 +104,7 @@ class Expense extends Model
 
         if ($this->user_id === $user->id) {
             return $ca->status === 'ACTIVE'
-                && !in_array($this->verification_status, ['VALID', 'VOID'], true);
+                && ! in_array($this->verification_status, ['VALID', 'VOID'], true);
         }
 
         return false;
@@ -134,7 +134,7 @@ class Expense extends Model
 
     public function getLostReceiptStatementUrlAttribute(): ?string
     {
-        if (!$this->lost_receipt_statement_file) {
+        if (! $this->lost_receipt_statement_file) {
             return null;
         }
         $path = ltrim($this->lost_receipt_statement_file, '/');
@@ -144,6 +144,7 @@ class Expense extends Model
         if (str_starts_with($path, 'storage/')) {
             $path = substr($path, 8);
         }
-        return asset('storage/' . $path);
+
+        return asset('storage/'.$path);
     }
 }

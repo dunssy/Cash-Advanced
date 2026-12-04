@@ -4,7 +4,7 @@
 <title>@yield('title', 'Sistem Cash Advance & Settlement') - PT Technodrives</title>
 
 {{-- fav-icon --}}
-<link rel="icon" type="image/x-icon" href="{{ asset('assets/favicon/favicon-dark.ico') }}" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/png" sizes="56x56" href="{{ asset('assets/favicon/icon.png') }}">
 
 <!-- Google Fonts: Poppins (headings/numbers) & Fira Sans (body/labels) -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -22,7 +22,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/admin-lte@4.0.0-beta3/dist/css/adminlte.min.css" crossorigin="anonymous">
 
 <!-- Lucide Icons -->
-<script src="https://unpkg.com/lucide@latest"></script>
+<script defer src="https://unpkg.com/lucide@latest"></script>
 
 <!-- Tailwind CSS CDN (Preflight Disabled so it harmonizes perfectly with Bootstrap 5/AdminLTE) -->
 <script src="https://cdn.tailwindcss.com"></script>

@@ -10,6 +10,7 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 /**
@@ -102,14 +103,32 @@ class SoftDeleteArchiveController extends Controller
         $user = Auth::user();
         $this->ensureAuthorized($user);
 
-        $cashAdvance = CashAdvance::onlyTrashed()->findOrFail($id);
-        $oldValues = $cashAdvance->toArray();
+        $txResult = DB::transaction(function () use ($id) {
+            $cashAdvance = CashAdvance::onlyTrashed()->lockForUpdate()->findOrFail($id);
+            $owner = User::whereKey($cashAdvance->user_id)->lockForUpdate()->firstOrFail();
 
-        $cashAdvance->restore();
-        $cashAdvance->update([
-            'deleted_by' => null,
-            'delete_reason' => null,
-        ]);
+            $isLockingStatus = ! in_array($cashAdvance->status, ['DRAFT', 'CLOSED', 'REJECTED'], true) && ! $cashAdvance->is_unlocked;
+            if ($isLockingStatus && $owner->hasActiveLock()) {
+                return ['status' => 'LOCKED', 'ca' => $cashAdvance];
+            }
+
+            $oldValues = $cashAdvance->toArray();
+
+            $cashAdvance->restore();
+            $cashAdvance->update([
+                'deleted_by' => null,
+                'delete_reason' => null,
+            ]);
+
+            return ['status' => 'OK', 'ca' => $cashAdvance, 'oldValues' => $oldValues];
+        });
+
+        if ($txResult['status'] === 'LOCKED') {
+            return back()->with('error', "Tidak dapat memulihkan {$txResult['ca']->ca_number}: pemohon masih memiliki Cash Advance aktif lain.");
+        }
+
+        $cashAdvance = $txResult['ca'];
+        $oldValues = $txResult['oldValues'];
 
         AuditLog::record(
             'CA_RESTORED',
@@ -130,20 +149,47 @@ class SoftDeleteArchiveController extends Controller
         $user = Auth::user();
         $this->ensureAuthorized($user);
 
-        $expense = Expense::onlyTrashed()->findOrFail($id);
-        $parentCA = CashAdvance::withTrashed()->find($expense->cash_advance_id);
+        $txResult = DB::transaction(function () use ($id) {
+            $expense = Expense::onlyTrashed()->lockForUpdate()->findOrFail($id);
+            $parentCA = CashAdvance::withTrashed()->lockForUpdate()->find($expense->cash_advance_id);
 
-        if (!$parentCA || $parentCA->trashed()) {
+            if (! $parentCA || $parentCA->trashed()) {
+                return ['status' => 'PARENT_TRASHED'];
+            }
+
+            if ($parentCA->status !== 'ACTIVE') {
+                return ['status' => 'CA_NOT_ACTIVE', 'ca' => $parentCA];
+            }
+
+            if (! $expense->is_talangan && $expense->verification_status !== 'VOID' && round((float) $expense->amount, 2) > round((float) $parentCA->current_balance, 2)) {
+                return ['status' => 'INSUFFICIENT_BALANCE', 'balance' => $parentCA->current_balance];
+            }
+
+            $oldValues = $expense->toArray();
+
+            $expense->restore();
+            $expense->update([
+                'deleted_by' => null,
+                'delete_reason' => null,
+            ]);
+
+            return ['status' => 'OK', 'expense' => $expense, 'oldValues' => $oldValues];
+        });
+
+        if ($txResult['status'] === 'PARENT_TRASHED') {
             return back()->with('error', 'Tidak dapat memulihkan transaksi karena Cash Advance induknya masih dalam status terhapus. Pulihkan Cash Advance terlebih dahulu.');
         }
 
-        $oldValues = $expense->toArray();
+        if ($txResult['status'] === 'CA_NOT_ACTIVE') {
+            return back()->with('error', "Tidak dapat memulihkan transaksi karena CA {$txResult['ca']->ca_number} sudah tidak berstatus ACTIVE.");
+        }
 
-        $expense->restore();
-        $expense->update([
-            'deleted_by' => null,
-            'delete_reason' => null,
-        ]);
+        if ($txResult['status'] === 'INSUFFICIENT_BALANCE') {
+            return back()->with('error', 'Tidak dapat memulihkan transaksi non-talangan karena sisa saldo CA (Rp '.number_format($txResult['balance'], 0, ',', '.').') tidak mencukupi.');
+        }
+
+        $expense = $txResult['expense'];
+        $oldValues = $txResult['oldValues'];
 
         AuditLog::record(
             'EXPENSE_RESTORED',
@@ -164,25 +210,53 @@ class SoftDeleteArchiveController extends Controller
         $user = Auth::user();
         $this->ensureAuthorized($user);
 
-        $topUp = TopUp::onlyTrashed()->findOrFail($id);
-        $parentCA = CashAdvance::withTrashed()->find($topUp->cash_advance_id);
+        $txResult = DB::transaction(function () use ($id) {
+            $topUp = TopUp::onlyTrashed()->lockForUpdate()->findOrFail($id);
+            $parentCA = CashAdvance::withTrashed()->lockForUpdate()->find($topUp->cash_advance_id);
 
-        if (!$parentCA || $parentCA->trashed()) {
+            if (! $parentCA || $parentCA->trashed()) {
+                return ['status' => 'PARENT_TRASHED'];
+            }
+
+            if ($parentCA->status !== 'ACTIVE') {
+                return ['status' => 'CA_NOT_ACTIVE', 'ca' => $parentCA];
+            }
+
+            $pendingStatuses = ['PENDING_ATASAN', 'PENDING_FINANCE', 'PENDING_DIREKTUR', 'APPROVED'];
+            if (in_array($topUp->status, $pendingStatuses, true) && $parentCA->topUps()->whereIn('status', $pendingStatuses)->exists()) {
+                return ['status' => 'DUPLICATE_PENDING'];
+            }
+
+            $oldValues = $topUp->toArray();
+
+            $topUp->restore();
+            $topUp->update([
+                'deleted_by' => null,
+                'delete_reason' => null,
+            ]);
+
+            return ['status' => 'OK', 'topUp' => $topUp, 'oldValues' => $oldValues];
+        });
+
+        if ($txResult['status'] === 'PARENT_TRASHED') {
             return back()->with('error', 'Tidak dapat memulihkan Top-Up karena Cash Advance induknya masih dalam status terhapus. Pulihkan Cash Advance terlebih dahulu.');
         }
 
-        $oldValues = $topUp->toArray();
+        if ($txResult['status'] === 'CA_NOT_ACTIVE') {
+            return back()->with('error', "Tidak dapat memulihkan Top-Up karena CA {$txResult['ca']->ca_number} sudah tidak berstatus ACTIVE.");
+        }
 
-        $topUp->restore();
-        $topUp->update([
-            'deleted_by' => null,
-            'delete_reason' => null,
-        ]);
+        if ($txResult['status'] === 'DUPLICATE_PENDING') {
+            return back()->with('error', 'Tidak dapat memulihkan Top-Up karena CA ini sudah memiliki pengajuan Top-Up lain yang sedang diproses.');
+        }
+
+        $topUp = $txResult['topUp'];
+        $oldValues = $txResult['oldValues'];
 
         AuditLog::record(
             'TOPUP_RESTORED',
             $topUp,
-            "Pengajuan Top-Up #{$topUp->id} sebesar Rp " . number_format($topUp->amount, 0, ',', '.') . " dipulihkan oleh {$user->name}.",
+            "Pengajuan Top-Up #{$topUp->id} sebesar Rp ".number_format($topUp->amount, 0, ',', '.')." dipulihkan oleh {$user->name}.",
             $oldValues,
             $topUp->fresh()->toArray()
         );
@@ -195,7 +269,7 @@ class SoftDeleteArchiveController extends Controller
      */
     private function ensureAuthorized(User $user): void
     {
-        if (!$user->isFinance() && !$user->isDirektur() && !$user->isSuperAdmin()) {
+        if (! $user->isFinance() && ! $user->isDirektur() && ! $user->isSuperAdmin()) {
             abort(403, 'Akses ditolak: Hanya Finance, Direktur, atau Super Admin yang berhak mengelola arsip data terhapus.');
         }
     }

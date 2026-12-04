@@ -8,6 +8,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use PhpOffice\PhpWord\Element\Cell;
 use PhpOffice\PhpWord\Element\Section;
+use PhpOffice\PhpWord\Element\Table;
 use PhpOffice\PhpWord\IOFactory;
 use PhpOffice\PhpWord\PhpWord;
 use PhpOffice\PhpWord\Settings;
@@ -34,34 +35,54 @@ class WordReportService
 {
     // Palet Warna Resmi PT Technodrives Indonesia
     private const COLOR_NAVY = '050A1E';
+
     private const COLOR_ORANGE = 'FF3C00';
+
     private const COLOR_INK = '0F172A';
+
     private const COLOR_BODY = '334155';
+
     private const COLOR_MUTED = '64748B';
+
     private const COLOR_BORDER = 'CBD5E1';
+
     private const COLOR_SURFACE = 'F8FAFC';
+
     private const COLOR_SURFACE_ALT = 'F1F5F9';
+
     private const COLOR_EMERALD = '15803D';
+
     private const COLOR_ROSE = 'BE123C';
+
     private const COLOR_PURPLE = '7E22CE';
+
     private const COLOR_AMBER_BG = 'FFFBEB';
+
     private const COLOR_AMBER_TEXT = '92400E';
 
     // Dimensi Lebar Konten Bersih A4 (Margin 1.5 cm di semua sisi)
     // Portrait: 21.0 - 3.0 = 18.0 cm => 10.205 twips
     // Landscape: 29.7 - 3.0 = 26.7 cm => 15.137 twips
     private const A4_PORTRAIT_CONTENT_TWIPS = 10205;
+
     private const A4_LANDSCAPE_CONTENT_TWIPS = 15137;
 
     // Standar Spacing & Padding (dalam Twips: 20 twips = 1 pt)
     private const PAGE_MARGIN_CM = 1.5;
-    private const LINE_HEIGHT_COMPACT = 1.15;
-    private const LINE_HEIGHT_RELAXED = 1.25;
-    private const SPACE_SECTION_BEFORE = 220; // 11 pt
-    private const SPACE_SECTION_AFTER = 100;  // 5 pt
-    private const SPACE_BLOCK_GAP = 160;      // 8 pt
-    private const CELL_PAD_Y = 90;            // 4.5 pt atas/bawah sel tabel
-    private const CELL_PAD_X = 110;           // 5.5 pt kiri/kanan sel tabel
+
+    private const LINE_HEIGHT_COMPACT = 1.1;
+
+    private const LINE_HEIGHT_RELAXED = 1.15;
+
+    private const SPACE_SECTION_BEFORE = 120; // 6 pt
+
+    private const SPACE_SECTION_AFTER = 60;   // 3 pt
+
+    private const SPACE_BLOCK_GAP = 80;       // 4 pt
+
+    private const CELL_PAD_Y = 65;            // 3.25 pt atas/bawah sel tabel
+
+    private const CELL_PAD_X = 95;            // 4.75 pt kiri/kanan sel tabel
 
     /**
      * Menginisialisasi instance PhpWord dengan font dan paragraph spacing default yang rapi.
@@ -70,8 +91,8 @@ class WordReportService
     {
         // Wajib diaktifkan agar karakter &, <, > pada nama proyek/vendor tidak merusak XML .docx
         Settings::setOutputEscapingEnabled(true);
-        
-        $phpWord = new PhpWord();
+
+        $phpWord = new PhpWord;
         $phpWord->getSettings()->setUpdateFields(true);
         $phpWord->setDefaultFontName('Times New Roman');
         $phpWord->setDefaultFontSize(9.5);
@@ -200,11 +221,15 @@ class WordReportService
         );
 
         $rightCell = $table->addCell($rightWidth, ['valign' => VerticalJc::BOTTOM]);
-        $rightCell->addText(
-            $documentTitle,
-            ['size' => 10, 'bold' => true, 'color' => self::COLOR_NAVY],
-            ['alignment' => Jc::END, 'spaceBefore' => 0, 'spaceAfter' => 30, 'lineHeight' => 1.15]
-        );
+        $titleLines = preg_split("/\r\n|\n|\r/", $documentTitle) ?: [$documentTitle];
+        $lastTitleIdx = count($titleLines) - 1;
+        foreach ($titleLines as $tIdx => $titleLine) {
+            $rightCell->addText(
+                trim($titleLine),
+                ['size' => 10, 'bold' => true, 'color' => self::COLOR_NAVY],
+                ['alignment' => Jc::END, 'spaceBefore' => 0, 'spaceAfter' => $tIdx === $lastTitleIdx ? 30 : 10, 'lineHeight' => 1.15]
+            );
+        }
 
         if ($highlightText) {
             $rightCell->addText(
@@ -215,14 +240,14 @@ class WordReportService
         }
 
         $rightCell->addText(
-            'Dicetak: ' . now('Asia/Jakarta')->format('d/m/Y H:i') . ' WIB',
+            'Dicetak: '.now('Asia/Jakarta')->format('d/m/Y H:i').' WIB',
             ['size' => 8, 'color' => self::COLOR_MUTED],
             ['alignment' => Jc::END, 'spaceBefore' => 0, 'spaceAfter' => 15]
         );
 
         if ($printedBy) {
             $rightCell->addText(
-                'Oleh: ' . $printedBy->name . ' (' . strtoupper($printedBy->role) . ')',
+                'Oleh: '.$printedBy->name.' ('.strtoupper($printedBy->role).')',
                 ['size' => 8, 'color' => self::COLOR_MUTED],
                 ['alignment' => Jc::END, 'spaceBefore' => 0, 'spaceAfter' => $extraRightNote ? 15 : 0]
             );
@@ -260,6 +285,8 @@ class WordReportService
      */
     public function buildRincianCA(CashAdvance $ca, ?User $printedBy = null): PhpWord
     {
+        $ca->loadMissing(['user.manager', 'atasan', 'atasanApprover', 'approver', 'closer', 'expenses.attachments']);
+
         $phpWord = $this->createDocument();
         [$section, $contentWidth] = $this->addConfiguredSection(
             $phpWord,
@@ -270,7 +297,7 @@ class WordReportService
         $this->addLetterhead(
             $section,
             $contentWidth,
-            'LEMBAR PERTANGGUNGJAWABAN CASH ADVANCE',
+            "LEMBAR PERTANGGUNGJAWABAN\nCASH ADVANCE",
             'Engineering, Drives & Automation Systems',
             $ca->ca_number,
             $printedBy
@@ -306,14 +333,14 @@ class WordReportService
             $metaTable->addCell(3305, $metaCellStyle),
             'PROYEK & KATEGORI',
             $ca->project_name,
-            'Kode: ' . ($ca->project_code ?: '-') . ($ca->category ? ' • ' . $ca->category_label : '')
+            'Kode: '.($ca->project_code ?: '-').($ca->category ? ' • '.$ca->category_label : '')
         );
 
         $this->addLabelValueBlock(
             $metaTable->addCell(2400, $metaCellStyle),
             'TANGGAL DICAIRKAN',
             $ca->disbursed_at ? $ca->disbursed_at->format('d/m/Y') : '-',
-            'Ref: ' . ($ca->disbursement_ref ?: '-')
+            'Ref: '.($ca->disbursement_ref ?: '-')
         );
 
         $c4 = $metaTable->addCell(2000, $metaCellStyle);
@@ -341,8 +368,8 @@ class WordReportService
 
         $this->addSummaryCardGrid($section, $contentWidth, [
             ['label' => 'CA DISETUJUI', 'value' => $this->formatRupiah($initialAmount), 'color' => self::COLOR_INK, 'bg' => self::COLOR_SURFACE],
-            ['label' => 'TOP-UP (+)', 'value' => '+' . $this->formatRupiah($ca->disbursed_topups_total), 'color' => self::COLOR_EMERALD, 'bg' => self::COLOR_SURFACE],
-            ['label' => 'PENGELUARAN (-)', 'value' => '-' . $this->formatRupiah($ca->recorded_expenses_total), 'color' => self::COLOR_ROSE, 'bg' => self::COLOR_SURFACE],
+            ['label' => 'TOP-UP (+)', 'value' => '+'.$this->formatRupiah($ca->disbursed_topups_total), 'color' => self::COLOR_EMERALD, 'bg' => self::COLOR_SURFACE],
+            ['label' => 'PENGELUARAN (-)', 'value' => '-'.$this->formatRupiah($ca->recorded_expenses_total), 'color' => self::COLOR_ROSE, 'bg' => self::COLOR_SURFACE],
             ['label' => 'SISA SALDO KAS', 'value' => $balanceText, 'color' => $ca->status === 'CLOSED' ? self::COLOR_EMERALD : self::COLOR_NAVY, 'bg' => self::COLOR_SURFACE],
             ['label' => 'HASIL SETTLEMENT', 'value' => $settlementText, 'color' => $ca->status === 'CLOSED' ? self::COLOR_EMERALD : self::COLOR_AMBER_TEXT, 'bg' => self::COLOR_AMBER_BG],
         ]);
@@ -471,24 +498,31 @@ class WordReportService
 
         $expTable->addCell($colWidths['status'], ['bgColor' => self::COLOR_SURFACE_ALT]);
 
-        $this->addVerticalSpacer($section, 120);
-        $this->addSignatureBlock($section, $contentWidth, [
+        $this->addExpenseAttachmentsSection($section, $contentWidth, $expenses);
+
+        $this->addVerticalSpacer($section, 60);
+
+        $activeDirekturName = User::where('role', 'direktur')->where('is_active', true)->orderBy('id')->value('name');
+
+        $signers = [
             [
                 'role_header' => 'Dibuat Oleh (Pemohon),',
                 'name' => $ca->user?->name ?: '(...........................)',
-                'title' => $ca->user?->department ?: 'Field Engineer',
+                'title' => $ca->user?->department ?: ucfirst($ca->user?->role ?? 'Karyawan'),
             ],
             [
-                'role_header' => 'Disetujui Oleh,',
-                'name' => $ca->approver?->name ?: '(...........................)',
+                'role_header' => 'Disetujui Oleh (Atasan),',
+                'name' => $ca->atasanApprover?->name ?: ($ca->atasan?->name ?: ($ca->user?->manager?->name ?: '(...........................)')),
                 'title' => 'Atasan Langsung',
             ],
             [
-                'role_header' => 'Diverifikasi & Tutup (Finance),',
-                'name' => $ca->closer?->name ?: '(...........................)',
-                'title' => 'Finance & Accounting',
+                'role_header' => 'Disetujui Oleh (Direksi),',
+                'name' => $ca->approver?->name ?: ($activeDirekturName ?: '(...........................)'),
+                'title' => 'Direksi',
             ],
-        ]);
+        ];
+
+        $this->addSignatureBlock($section, $contentWidth, $signers);
 
         return $phpWord;
     }
@@ -505,7 +539,7 @@ class WordReportService
     ): PhpWord {
         $phpWord = $this->createDocument();
         $isKaryawan = $printedBy?->isKaryawan() ?? false;
-        $docTitle = $isKaryawan ? 'LAPORAN CASH ADVANCE SAYA' : 'LAPORAN DAFTAR CASH ADVANCE';
+        $docTitle = $isKaryawan ? "LAPORAN CASH ADVANCE\nSAYA" : "LAPORAN DAFTAR\nCASH ADVANCE";
 
         [$section, $contentWidth] = $this->addConfiguredSection(
             $phpWord,
@@ -530,9 +564,9 @@ class WordReportService
             $contentWidth,
             $docTitle,
             'Sistem Pengelolaan Cash Advance & Settlement',
-            $cashAdvances->count() . ' Dokumen',
+            $cashAdvances->count().' Dokumen',
             $printedBy,
-            !empty($filterNotes) ? implode(' | ', $filterNotes) : null
+            ! empty($filterNotes) ? implode(' | ', $filterNotes) : null
         );
 
         // Ringkasan 3 Kartu
@@ -541,10 +575,10 @@ class WordReportService
         $totalOverdue = $cashAdvances->filter->is_overdue->count();
 
         $this->addSummaryCardGrid($section, $contentWidth, [
-            ['label' => 'TOTAL DOKUMEN CA', 'value' => $cashAdvances->count() . ' Dokumen', 'color' => self::COLOR_NAVY, 'bg' => self::COLOR_SURFACE],
+            ['label' => 'TOTAL DOKUMEN CA', 'value' => $cashAdvances->count().' Dokumen', 'color' => self::COLOR_NAVY, 'bg' => self::COLOR_SURFACE],
             ['label' => 'TOTAL NILAI PENGAJUAN / DISETUJUI', 'value' => $this->formatRupiah($totalDisetujui), 'color' => self::COLOR_INK, 'bg' => self::COLOR_SURFACE],
             ['label' => 'TOTAL SISA SALDO KAS', 'value' => $this->formatRupiah($totalSaldoAktif), 'color' => $totalSaldoAktif > 0 ? self::COLOR_ORANGE : self::COLOR_EMERALD, 'bg' => self::COLOR_SURFACE],
-            ['label' => 'LEWAT JATUH TEMPO', 'value' => $totalOverdue . ' CA', 'color' => $totalOverdue > 0 ? self::COLOR_ROSE : self::COLOR_EMERALD, 'bg' => $totalOverdue > 0 ? self::COLOR_AMBER_BG : self::COLOR_SURFACE],
+            ['label' => 'LEWAT JATUH TEMPO', 'value' => $totalOverdue.' CA', 'color' => $totalOverdue > 0 ? self::COLOR_ROSE : self::COLOR_EMERALD, 'bg' => $totalOverdue > 0 ? self::COLOR_AMBER_BG : self::COLOR_SURFACE],
         ]);
 
         $this->addSectionHeading($section, 'REKAPITULASI DAFTAR CASH ADVANCE');
@@ -592,7 +626,7 @@ class WordReportService
                 $projSub = $projCell->addTextRun(['spaceBefore' => 0, 'spaceAfter' => 0]);
                 $projSub->addText($ca->project_code ?: '-', ['size' => 7.5, 'color' => self::COLOR_MUTED, 'name' => 'Consolas']);
                 if ($ca->category) {
-                    $projSub->addText('  •  ' . $ca->category_label, ['size' => 7.5, 'bold' => true, 'color' => $ca->category_hex_color]);
+                    $projSub->addText('  •  '.$ca->category_label, ['size' => 7.5, 'bold' => true, 'color' => $ca->category_hex_color]);
                 }
 
                 $balText = $ca->status === 'CLOSED'
@@ -603,7 +637,7 @@ class WordReportService
                     ->addText($balText, ['size' => 8.5, 'bold' => true, 'color' => $balColor, 'name' => 'Consolas'], ['alignment' => Jc::END]);
 
                 if (in_array($ca->status, ['ACTIVE', 'NEED_SETTLEMENT'], true)) {
-                    $durText = $ca->is_overdue ? 'OVERDUE' : ($ca->days_remaining . ' hr');
+                    $durText = $ca->is_overdue ? 'OVERDUE' : ($ca->days_remaining.' hr');
                     $durColor = $ca->is_overdue ? self::COLOR_ROSE : self::COLOR_INK;
                 } elseif ($ca->status === 'CLOSED') {
                     $durText = 'Selesai';
@@ -640,7 +674,7 @@ class WordReportService
         ?User $printedBy = null
     ): PhpWord {
         $phpWord = $this->createDocument();
-        $periodLabel = Carbon::create(null, (int) $month, 1)->translatedFormat('F') . ' ' . $year;
+        $periodLabel = Carbon::create(null, (int) $month, 1)->translatedFormat('F').' '.$year;
 
         [$section, $contentWidth] = $this->addConfiguredSection(
             $phpWord,
@@ -651,7 +685,7 @@ class WordReportService
         $this->addLetterhead(
             $section,
             $contentWidth,
-            'REKAPITULASI BULANAN CASH ADVANCE & BIAYA FISKAL',
+            "REKAPITULASI BULANAN\nCASH ADVANCE & BIAYA FISKAL",
             'Departemen Finance, Accounting & Perpajakan',
             "Periode: {$periodLabel}",
             $printedBy,
@@ -664,7 +698,7 @@ class WordReportService
             ['label' => 'TOTAL DANA DICAIRKAN', 'value' => $this->formatRupiah($totalDana), 'color' => self::COLOR_INK, 'bg' => self::COLOR_SURFACE],
             ['label' => 'BIAYA VALID (PAJAK)', 'value' => $this->formatRupiah($totalValidExpense), 'color' => self::COLOR_EMERALD, 'bg' => self::COLOR_SURFACE],
             ['label' => 'TOTAL REFUND MASUK', 'value' => $this->formatRupiah($totalRefund), 'color' => self::COLOR_PURPLE, 'bg' => self::COLOR_SURFACE],
-            ['label' => 'BELUM SELESAI', 'value' => $openCount . ' Dokumen', 'color' => self::COLOR_AMBER_TEXT, 'bg' => self::COLOR_AMBER_BG],
+            ['label' => 'BELUM SELESAI', 'value' => $openCount.' Dokumen', 'color' => self::COLOR_AMBER_TEXT, 'bg' => self::COLOR_AMBER_BG],
         ]);
 
         // Tabel 1: Rincian Biaya Riil per Kategori (15.137 twips)
@@ -688,7 +722,7 @@ class WordReportService
 
         foreach ($catRows as $idx => [$label, $desc, $val]) {
             $bg = $idx % 2 === 1 ? self::COLOR_SURFACE : 'FFFFFF';
-            $pct = $totalValidExpense > 0 ? number_format(($val / $totalValidExpense) * 100, 1) . '%' : '0%';
+            $pct = $totalValidExpense > 0 ? number_format(($val / $totalValidExpense) * 100, 1).'%' : '0%';
 
             $catTable->addRow(null, ['cantSplit' => true]);
             $catTable->addCell($catWidths['cat'], ['bgColor' => $bg, 'valign' => VerticalJc::CENTER])
@@ -761,17 +795,24 @@ class WordReportService
             }
         }
 
-        $this->addVerticalSpacer($section, 120);
+        $this->addVerticalSpacer($section, 60);
+        $financeUser = ($printedBy && $printedBy->isFinance())
+            ? $printedBy
+            : User::where('role', 'finance')->where('is_active', true)->orderBy('id')->first();
+        $direkturUser = ($printedBy && $printedBy->isDirektur())
+            ? $printedBy
+            : User::where('role', 'direktur')->where('is_active', true)->orderBy('id')->first();
+
         $this->addSignatureBlock($section, $contentWidth, [
             [
                 'role_header' => 'Dibuat Oleh (Finance & Pajak),',
-                'name' => ($printedBy && $printedBy->isFinance()) ? $printedBy->name : 'Dewi Lestari',
-                'title' => 'Admin Keuangan & Perpajakan',
+                'name' => $financeUser?->name ?: ($printedBy?->name ?: '(...........................)'),
+                'title' => 'Finance & Accounting',
             ],
             [
                 'role_header' => 'Mengetahui & Menyetujui,',
-                'name' => 'Bambang Soedirgo',
-                'title' => 'Direktur Utama',
+                'name' => $direkturUser?->name ?: '(...........................)',
+                'title' => 'Direktur',
             ],
         ]);
 
@@ -794,11 +835,11 @@ class WordReportService
         $this->addLetterhead(
             $section,
             $contentWidth,
-            'DAFTAR CASH ADVANCE MENGGANTUNG (OUTSTANDING CA)',
+            "DAFTAR CASH ADVANCE MENGGANTUNG\n(OUTSTANDING CA)",
             'Sistem Pengendalian Internal & Kas Operasional',
-            'Posisi: ' . now('Asia/Jakarta')->format('d/m/Y'),
+            'Posisi: '.now('Asia/Jakarta')->format('d/m/Y'),
             $printedBy,
-            'Total Menggantung: ' . $outstandingCAs->count() . ' CA'
+            'Total Menggantung: '.$outstandingCAs->count().' CA'
         );
 
         $totalKasMenggantung = $outstandingCAs->sum->current_balance;
@@ -807,8 +848,8 @@ class WordReportService
 
         $this->addSummaryCardGrid($section, $contentWidth, [
             ['label' => 'TOTAL KAS MENGGANTUNG', 'value' => $this->formatRupiah((float) $totalKasMenggantung), 'color' => self::COLOR_NAVY, 'bg' => self::COLOR_SURFACE],
-            ['label' => 'PENYELESAIAN KAS (NEED SETTLEMENT)', 'value' => $needSettlementCount . ' Proyek', 'color' => self::COLOR_AMBER_TEXT, 'bg' => self::COLOR_AMBER_BG],
-            ['label' => 'LEWAT JATUH TEMPO (OVERDUE)', 'value' => $overdueCount . ' CA', 'color' => $overdueCount > 0 ? self::COLOR_ROSE : self::COLOR_EMERALD, 'bg' => self::COLOR_SURFACE],
+            ['label' => 'PENYELESAIAN KAS (NEED SETTLEMENT)', 'value' => $needSettlementCount.' Proyek', 'color' => self::COLOR_AMBER_TEXT, 'bg' => self::COLOR_AMBER_BG],
+            ['label' => 'LEWAT JATUH TEMPO (OVERDUE)', 'value' => $overdueCount.' CA', 'color' => $overdueCount > 0 ? self::COLOR_ROSE : self::COLOR_EMERALD, 'bg' => self::COLOR_SURFACE],
         ]);
 
         $this->addSectionHeading($section, 'DAFTAR RINCIAN CASH ADVANCE BELUM DITUTUP');
@@ -897,11 +938,11 @@ class WordReportService
         $this->addLetterhead(
             $section,
             $contentWidth,
-            'REKAPITULASI KEPATUHAN & KETERLAMBATAN PER KARYAWAN',
+            "REKAPITULASI KEPATUHAN &\nKETERLAMBATAN PER KARYAWAN",
             'Departemen SDM & Finance - Evaluasi Kepatuhan Operasional',
-            'Posisi: ' . now('Asia/Jakarta')->format('d/m/Y'),
+            'Posisi: '.now('Asia/Jakarta')->format('d/m/Y'),
             $printedBy,
-            'Total Personil: ' . $employees->count() . ' Karyawan'
+            'Total Personil: '.$employees->count().' Karyawan'
         );
 
         $this->addSectionHeading($section, 'MATRIKS KEPATUHAN OPERASIONAL KARYAWAN');
@@ -963,7 +1004,7 @@ class WordReportService
                     ->addText($lateRefText, ['size' => 8, 'bold' => true, 'color' => $lateRefColor], ['alignment' => Jc::CENTER]);
 
                 $table->addCell($colWidths['active'], ['bgColor' => $bg, 'valign' => VerticalJc::CENTER])
-                    ->addText($row['active_count'] . ' CA', ['size' => 8.5, 'bold' => true, 'color' => self::COLOR_NAVY, 'name' => 'Consolas'], ['alignment' => Jc::CENTER]);
+                    ->addText($row['active_count'].' CA', ['size' => 8.5, 'bold' => true, 'color' => self::COLOR_NAVY, 'name' => 'Consolas'], ['alignment' => Jc::CENTER]);
 
                 $overdueText = $row['overdue_count'] > 0 ? "{$row['overdue_count']} OVERDUE" : '-';
                 $overdueColor = $row['overdue_count'] > 0 ? self::COLOR_ROSE : self::COLOR_MUTED;
@@ -1038,7 +1079,7 @@ class WordReportService
      *
      * @param  array<int, array{0: int, 1: string, 2: string}>  $headers
      */
-    private function createDataTable(Section $section, int $contentWidth, array $headers): \PhpOffice\PhpWord\Element\Table
+    private function createDataTable(Section $section, int $contentWidth, array $headers): Table
     {
         $table = $section->addTable([
             'width' => $contentWidth,
@@ -1069,7 +1110,7 @@ class WordReportService
         return $table;
     }
 
-    private function addEmptyTableRow(\PhpOffice\PhpWord\Element\Table $table, int $contentWidth, int $colSpan, string $message): void
+    private function addEmptyTableRow(Table $table, int $contentWidth, int $colSpan, string $message): void
     {
         $table->addRow(null, ['cantSplit' => true]);
         $table->addCell($contentWidth, ['gridSpan' => $colSpan, 'bgColor' => 'FFFFFF'])
@@ -1088,7 +1129,7 @@ class WordReportService
         $section->addText(
             '',
             ['size' => 1],
-            ['spaceBefore' => 0, 'spaceAfter' => $twips, 'lineHeight' => 1.0]
+            ['spaceBefore' => 0, 'spaceAfter' => min($twips, 80), 'lineHeight' => 1.0]
         );
     }
 
@@ -1117,6 +1158,86 @@ class WordReportService
                 ['size' => 8, 'color' => self::COLOR_MUTED],
                 ['spaceBefore' => 0, 'spaceAfter' => 0, 'lineHeight' => 1.15]
             );
+        }
+    }
+
+    /**
+     * Menambahkan bagian Lampiran Struk Pengeluaran (gambar/dokumen) pada Laporan Rincian CA.
+     */
+    private function addExpenseAttachmentsSection(Section $section, int $contentWidth, Collection $expenses): void
+    {
+        $expensesWithAttachments = $expenses->filter(fn ($exp) => $exp->attachments && $exp->attachments->isNotEmpty());
+        if ($expensesWithAttachments->isEmpty()) {
+            return;
+        }
+
+        $this->addSectionHeading($section, 'LAMPIRAN STRUK PENGELUARAN');
+
+        $attTable = $section->addTable([
+            'width' => $contentWidth,
+            'unit' => TblWidth::TWIP,
+            'layout' => TableStyle::LAYOUT_FIXED,
+            'borderSize' => 4,
+            'borderColor' => self::COLOR_BORDER,
+            'cellMarginTop' => 60,
+            'cellMarginBottom' => 60,
+            'cellMarginLeft' => self::CELL_PAD_X,
+            'cellMarginRight' => self::CELL_PAD_X,
+        ]);
+
+        foreach ($expenses as $idx => $exp) {
+            if (! $exp->attachments || $exp->attachments->isEmpty()) {
+                continue;
+            }
+
+            $dateStr = $exp->transaction_date ? $exp->transaction_date->format('d/m/Y') : '-';
+            $amountStr = $this->formatRupiah((float) $exp->amount);
+
+            $attTable->addRow();
+            $cell = $attTable->addCell($contentWidth, ['bgColor' => 'FFFFFF']);
+            $cell->addText(
+                '#'.($idx + 1)." — {$dateStr} | {$exp->description}".($exp->vendor_name ? " ({$exp->vendor_name})" : '')." — {$amountStr}",
+                ['size' => 8.5, 'bold' => true, 'color' => self::COLOR_NAVY],
+                ['spaceBefore' => 0, 'spaceAfter' => 40]
+            );
+
+            foreach ($exp->attachments as $att) {
+                $rawPath = ltrim((string) $att->file_path, '/');
+                if (str_starts_with($rawPath, 'public/')) {
+                    $rawPath = substr($rawPath, 7);
+                }
+                if (str_starts_with($rawPath, 'storage/')) {
+                    $rawPath = substr($rawPath, 8);
+                }
+
+                $fullPath = storage_path('app/public/'.$rawPath);
+                $ext = strtolower(pathinfo($fullPath, PATHINFO_EXTENSION));
+                $isImage = in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'bmp'], true);
+
+                if ($isImage && is_file($fullPath)) {
+                    try {
+                        $cell->addImage($fullPath, [
+                            'width' => 180,
+                            'wrappingStyle' => 'inline',
+                        ]);
+                        $cell->addText(
+                            $att->file_name ?: basename($fullPath),
+                            ['size' => 7.5, 'color' => self::COLOR_MUTED],
+                            ['spaceBefore' => 15, 'spaceAfter' => 40]
+                        );
+
+                        continue;
+                    } catch (\Throwable $e) {
+                        // Fallback ke teks nama file jika gambar tidak dapat dirender PhpWord
+                    }
+                }
+
+                $cell->addText(
+                    'Lampiran Dokumen: '.($att->file_name ?: basename($rawPath)),
+                    ['size' => 8, 'italic' => true, 'color' => self::COLOR_BODY],
+                    ['spaceBefore' => 20, 'spaceAfter' => 40]
+                );
+            }
         }
     }
 
@@ -1152,11 +1273,11 @@ class WordReportService
 
             $cell = $sigTable->addCell($width, ['valign' => VerticalJc::TOP]);
 
-            // Ruang 31 pt (620 twips) untuk tanda tangan fisik
+            // Ruang 24 pt (480 twips) untuk tanda tangan fisik
             $cell->addText(
                 $signer['role_header'],
                 ['size' => 8.5, 'color' => self::COLOR_BODY],
-                ['alignment' => Jc::CENTER, 'spaceBefore' => 0, 'spaceAfter' => 620]
+                ['alignment' => Jc::CENTER, 'spaceBefore' => 0, 'spaceAfter' => 480]
             );
             $cell->addText(
                 $signer['name'],
@@ -1173,7 +1294,7 @@ class WordReportService
 
     private function formatRupiah(float $amount): string
     {
-        return 'Rp ' . number_format($amount, 0, ',', '.');
+        return 'Rp '.number_format($amount, 0, ',', '.');
     }
 
     private function formatCaStatus(CashAdvance $ca): string

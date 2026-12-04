@@ -3,14 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\CashAdvance;
-use App\Models\Expense;
 use App\Models\User;
 use App\Services\WordReportService;
-use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /**
  * Class ReportController
@@ -30,8 +30,6 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  * 4. Laporan Rekapitulasi Kinerja per Karyawan (Employee Performance & Compliance Report):
  *    Memantau kepatuhan operasional staf: jumlah CA aktif, keterlambatan pencatatan struk (> H+1),
  *    keterlambatan penyetoran refund (> 3 hari kerja), dan CA yang mengalami overdue.
- *
- * @package App\Http\Controllers
  */
 class ReportController extends Controller
 {
@@ -51,8 +49,7 @@ class ReportController extends Controller
      * 3. Menangani ekspor berkas format CSV jika parameter `export=csv` terdeteksi.
      * 4. Mendukung mode cetak ramah printer (print-friendly) jika `print=true`.
      *
-     * @param  \Illuminate\Http\Request  $request Objek HTTP Request yang memuat filter ca_id, format ekspor, atau mode cetak.
-     * @return \Illuminate\View\View|\Symfony\Component\HttpFoundation\StreamedResponse
+     * @param  Request  $request  Objek HTTP Request yang memuat filter ca_id, format ekspor, atau mode cetak.
      */
     public function rincianCA(Request $request): View|StreamedResponse
     {
@@ -65,7 +62,7 @@ class ReportController extends Controller
         if ($user->isKaryawan()) {
             $caQuery->where('user_id', $user->id);
         } elseif ($user->isAtasan()) {
-            $subordinateIds = $user->subordinates()->pluck('id')->toArray();
+            $subordinateIds = $user->allSubordinateIds();
             $caQuery->where(function ($q) use ($user, $subordinateIds) {
                 $q->where('user_id', $user->id)->orWhereIn('user_id', $subordinateIds);
             });
@@ -85,15 +82,18 @@ class ReportController extends Controller
         if ($selectedId) {
             // Pastikan dokumen yang diminta berada dalam batas otorisasi pengguna (Cegah IDOR / BOLA)
             $selectedCA = (clone $caQuery)->with([
-                'user.manager', 
-                'approver', 
-                'disburser', 
-                'expenses.attachments', 
-                'expenses.verifier', 
-                'topUps'
+                'user.manager',
+                'atasan',
+                'atasanApprover',
+                'approver',
+                'closer',
+                'disburser',
+                'expenses.attachments',
+                'expenses.verifier',
+                'topUps',
             ])->find($selectedId);
 
-            if (!$selectedCA && $request->filled('ca_id')) {
+            if (! $selectedCA && $request->filled('ca_id')) {
                 abort(403, 'Akses ditolak: Anda tidak memiliki wewenang untuk memeriksa rincian Cash Advance ini.');
             }
         }
@@ -128,22 +128,22 @@ class ReportController extends Controller
      * 5. Menghitung total sisa dana kas yang telah disetorkan kembali (refund).
      * 6. Menangani ekspor format CSV jika parameter `export=csv` terdeteksi.
      *
-     * @param  \Illuminate\Http\Request  $request Objek HTTP Request yang memuat parameter bulan, tahun, atau ekspor.
-     * @return \Illuminate\View\View|\Symfony\Component\HttpFoundation\StreamedResponse
-     * @throws \Symfony\Component\HttpKernel\Exception\HttpException Jika peran tidak berwenang.
+     * @param  Request  $request  Objek HTTP Request yang memuat parameter bulan, tahun, atau ekspor.
+     *
+     * @throws HttpException Jika peran tidak berwenang.
      */
     public function rekapBulanan(Request $request): View|StreamedResponse
     {
         $user = Auth::user();
 
         // 1. Otorisasi Peran: Laporan Rekap Bulanan hanya untuk Finance, Direktur, dan Super Admin
-        if (!$user->isFinance() && !$user->isDirektur() && !$user->isSuperAdmin()) {
+        if (! $user->isFinance() && ! $user->isDirektur() && ! $user->isSuperAdmin()) {
             abort(403, 'Akses ditolak: Anda tidak memiliki wewenang membuka laporan rekap bulanan.');
         }
 
-        // 2. Ambil parameter periode bulan dan tahun
-        $month = $request->input('month', date('n'));
-        $year = $request->input('year', date('Y'));
+        // 2. Ambil & validasi parameter periode bulan dan tahun
+        $month = max(1, min(12, (int) $request->input('month', date('n'))));
+        $year = max(2020, min(2100, (int) $request->input('year', date('Y'))));
 
         // 3. Ambil seluruh CA yang diterbitkan pada periode tersebut
         $cas = CashAdvance::with(['expenses', 'topUps'])
@@ -152,8 +152,8 @@ class ReportController extends Controller
             ->get();
 
         // 4. Kalkulasi total dana kas awal dan penambahan top-up
-        $totalCAInitial = $cas->sum(fn($c) => $c->approved_amount ?: $c->requested_amount);
-        $totalTopup = $cas->sum(fn($c) => $c->disbursed_topups_total);
+        $totalCAInitial = $cas->sum(fn ($c) => $c->approved_amount ?: $c->requested_amount);
+        $totalTopup = $cas->sum(fn ($c) => $c->disbursed_topups_total);
         $totalDana = $totalCAInitial + $totalTopup;
 
         // 5. Inisialisasi struktur breakdown biaya per kategori akun
@@ -169,7 +169,7 @@ class ReportController extends Controller
         $totalValidExpense = 0;
         foreach ($cas as $c) {
             foreach ($c->expenses as $exp) {
-                if ($exp->verification_status === 'VALID' && !$exp->is_talangan) {
+                if ($exp->verification_status === 'VALID' && ! $exp->is_talangan) {
                     $cat = $exp->category;
                     if (isset($categories[$cat])) {
                         $categories[$cat] += (float) $exp->amount;
@@ -230,16 +230,16 @@ class ReportController extends Controller
      * seluruh CA yang belum berstatus 'CLOSED' atau 'REJECTED', memantau hitung mundur
      * sisa hari pelaksanaan proyek, serta mendeteksi keterlambatan jatuh tempo (Overdue).
      *
-     * @param  \Illuminate\Http\Request  $request Objek HTTP Request.
-     * @return \Illuminate\View\View|\Symfony\Component\HttpFoundation\StreamedResponse
-     * @throws \Symfony\Component\HttpKernel\Exception\HttpException Jika peran tidak berwenang.
+     * @param  Request  $request  Objek HTTP Request.
+     *
+     * @throws HttpException Jika peran tidak berwenang.
      */
     public function outstanding(Request $request): View|StreamedResponse
     {
         $user = Auth::user();
 
         // 1. Otorisasi peran manajerial & fiskal
-        if (!$user->isFinance() && !$user->isDirektur() && !$user->isSuperAdmin()) {
+        if (! $user->isFinance() && ! $user->isDirektur() && ! $user->isSuperAdmin()) {
             abort(403, 'Akses ditolak: Anda tidak memiliki wewenang membuka laporan outstanding.');
         }
 
@@ -257,7 +257,7 @@ class ReportController extends Controller
         if ($request->input('export') === 'docx') {
             $phpWord = $this->wordReportService->buildOutstandingCA($outstandingCAs, $user);
 
-            return $this->wordReportService->streamDownload($phpWord, 'CA_Menggantung_' . date('Ymd') . '.docx');
+            return $this->wordReportService->streamDownload($phpWord, 'CA_Menggantung_'.date('Ymd').'.docx');
         }
 
         $isPrint = $request->boolean('print');
@@ -275,16 +275,16 @@ class ReportController extends Controller
      * 3. Jumlah penyetoran refund yang terlambat disetor (> 3 hari kerja setelah status NEED_SETTLEMENT).
      * 4. Jumlah CA yang saat ini masih aktif dan CA yang mengalami keterlambatan (Overdue).
      *
-     * @param  \Illuminate\Http\Request  $request Objek HTTP Request.
-     * @return \Illuminate\View\View|\Symfony\Component\HttpFoundation\StreamedResponse
-     * @throws \Symfony\Component\HttpKernel\Exception\HttpException Jika peran tidak berwenang.
+     * @param  Request  $request  Objek HTTP Request.
+     *
+     * @throws HttpException Jika peran tidak berwenang.
      */
     public function rekapKaryawan(Request $request): View|StreamedResponse
     {
         $user = Auth::user();
 
         // 1. Otorisasi peran
-        if (!$user->isFinance() && !$user->isDirektur() && !$user->isSuperAdmin()) {
+        if (! $user->isFinance() && ! $user->isDirektur() && ! $user->isSuperAdmin()) {
             abort(403, 'Akses ditolak: Anda tidak memiliki wewenang membuka laporan kinerja karyawan.');
         }
 
@@ -295,8 +295,8 @@ class ReportController extends Controller
             ->map(function ($emp) {
                 $cas = $emp->cashAdvances;
                 $totalCA = $cas->count();
-                $totalNominal = $cas->sum(fn($c) => $c->approved_amount ?: $c->requested_amount);
-                
+                $totalNominal = $cas->sum(fn ($c) => $c->approved_amount ?: $c->requested_amount);
+
                 // Menghitung frekuensi keterlambatan pencatatan pengeluaran (> H+1)
                 $lateExpenseCount = 0;
                 foreach ($cas as $c) {
@@ -308,12 +308,13 @@ class ReportController extends Controller
                     if ($c->settlement_transferred_at && $c->project_completed_at) {
                         return $c->project_completed_at->diffInDays($c->settlement_transferred_at) > 3;
                     }
+
                     return false;
                 })->count();
 
                 // Jumlah CA aktif saat ini
                 $activeCount = $cas->whereIn('status', ['ACTIVE', 'NEED_SETTLEMENT', 'PENDING_VERIFICATION'])->count();
-                
+
                 // Jumlah CA yang berstatus jatuh tempo (Overdue)
                 $overdueCount = $cas->filter->is_overdue->count();
 
@@ -336,7 +337,7 @@ class ReportController extends Controller
         if ($request->input('export') === 'docx') {
             $phpWord = $this->wordReportService->buildRekapKaryawan($employees, $user);
 
-            return $this->wordReportService->streamDownload($phpWord, 'Rekap_Karyawan_' . date('Ymd') . '.docx');
+            return $this->wordReportService->streamDownload($phpWord, 'Rekap_Karyawan_'.date('Ymd').'.docx');
         }
 
         $isPrint = $request->boolean('print');
@@ -348,8 +349,7 @@ class ReportController extends Controller
     /**
      * Menghasilkan streaming file CSV untuk Laporan Rincian Cash Advance.
      *
-     * @param  \App\Models\CashAdvance  $ca Model Cash Advance yang diekspor.
-     * @return \Symfony\Component\HttpFoundation\StreamedResponse
+     * @param  CashAdvance  $ca  Model Cash Advance yang diekspor.
      */
     private function exportRincianCsv(CashAdvance $ca): StreamedResponse
     {
@@ -357,28 +357,28 @@ class ReportController extends Controller
 
         return response()->streamDownload(function () use ($ca) {
             $handle = fopen('php://output', 'w');
-            
+
             // Header Informasi Dokumen
-            fputcsv($handle, ['LAPORAN RINCIAN CASH ADVANCE - PT TECHNODRIVE']);
-            fputcsv($handle, ['Nomor CA', $ca->ca_number]);
-            fputcsv($handle, ['Karyawan', $ca->user->name]);
-            fputcsv($handle, ['Proyek', $ca->project_name . ' (' . ($ca->project_code ?: '-') . ')']);
-            fputcsv($handle, ['Status', $ca->status]);
-            fputcsv($handle, ['CA Awal Disetujui', $ca->approved_amount]);
-            fputcsv($handle, ['Total Top-Up Cair', $ca->disbursed_topups_total]);
-            fputcsv($handle, ['Total Pengeluaran Tercatat', $ca->recorded_expenses_total]);
-            fputcsv($handle, ['Sisa Saldo', $ca->current_balance]);
-            fputcsv($handle, ['Talangan Disetujui', $ca->approved_talangan_total]);
-            fputcsv($handle, ['Hasil Settlement', $ca->settlement_result]);
-            fputcsv($handle, []);
-            
+            $this->writeCsvRow($handle, ['LAPORAN RINCIAN CASH ADVANCE - PT TECHNODRIVE']);
+            $this->writeCsvRow($handle, ['Nomor CA', $ca->ca_number]);
+            $this->writeCsvRow($handle, ['Karyawan', $ca->user->name]);
+            $this->writeCsvRow($handle, ['Proyek', $ca->project_name.' ('.($ca->project_code ?: '-').')']);
+            $this->writeCsvRow($handle, ['Status', $ca->status]);
+            $this->writeCsvRow($handle, ['CA Awal Disetujui', $ca->approved_amount]);
+            $this->writeCsvRow($handle, ['Total Top-Up Cair', $ca->disbursed_topups_total]);
+            $this->writeCsvRow($handle, ['Total Pengeluaran Tercatat', $ca->recorded_expenses_total]);
+            $this->writeCsvRow($handle, ['Sisa Saldo', $ca->current_balance]);
+            $this->writeCsvRow($handle, ['Talangan Disetujui', $ca->approved_talangan_total]);
+            $this->writeCsvRow($handle, ['Hasil Settlement', $ca->settlement_result]);
+            $this->writeCsvRow($handle, []);
+
             // Header Tabel Rincian Struk
-            fputcsv($handle, ['DAFTAR PENGELUARAN']);
-            fputcsv($handle, ['No', 'Tanggal', 'Keterangan', 'Kategori', 'Vendor', 'Nominal', 'Tipe', 'Terlambat', 'Status Verifikasi', 'Catatan']);
+            $this->writeCsvRow($handle, ['DAFTAR PENGELUARAN']);
+            $this->writeCsvRow($handle, ['No', 'Tanggal', 'Keterangan', 'Kategori', 'Vendor', 'Nominal', 'Tipe', 'Terlambat', 'Status Verifikasi', 'Catatan']);
 
             // Baris Data Pengeluaran
             foreach ($ca->expenses as $idx => $exp) {
-                fputcsv($handle, [
+                $this->writeCsvRow($handle, [
                     $idx + 1,
                     $exp->transaction_date->format('d/m/Y'),
                     $exp->description,
@@ -399,15 +399,14 @@ class ReportController extends Controller
     /**
      * Menghasilkan streaming file CSV untuk Laporan Rekapitulasi Bulanan.
      *
-     * @param  int|string  $month Bulan laporan.
-     * @param  int|string  $year Tahun laporan.
-     * @param  \Illuminate\Support\Collection  $cas Koleksi data CA pada periode terkait.
-     * @param  float  $totalCAInitial Total dana awal CA.
-     * @param  float  $totalTopup Total dana top-up.
-     * @param  array  $categories Array ringkasan biaya per kategori.
-     * @param  float  $totalValidExpense Total pengeluaran valid.
-     * @param  float  $totalRefund Total pengembalian kas.
-     * @return \Symfony\Component\HttpFoundation\StreamedResponse
+     * @param  int|string  $month  Bulan laporan.
+     * @param  int|string  $year  Tahun laporan.
+     * @param  Collection  $cas  Koleksi data CA pada periode terkait.
+     * @param  float  $totalCAInitial  Total dana awal CA.
+     * @param  float  $totalTopup  Total dana top-up.
+     * @param  array  $categories  Array ringkasan biaya per kategori.
+     * @param  float  $totalValidExpense  Total pengeluaran valid.
+     * @param  float  $totalRefund  Total pengembalian kas.
      */
     private function exportRekapBulananCsv($month, $year, $cas, $totalCAInitial, $totalTopup, $categories, $totalValidExpense, $totalRefund): StreamedResponse
     {
@@ -415,31 +414,31 @@ class ReportController extends Controller
 
         return response()->streamDownload(function () use ($month, $year, $cas, $totalCAInitial, $totalTopup, $categories, $totalValidExpense, $totalRefund) {
             $handle = fopen('php://output', 'w');
-            
+
             // Header Ringkasan Keuangan
-            fputcsv($handle, ["REKAP BULANAN CASH ADVANCE - PT TECHNODRIVE ({$month}/{$year})"]);
-            fputcsv($handle, ['Total CA Disetujui', $totalCAInitial]);
-            fputcsv($handle, ['Total Top-Up Cair', $totalTopup]);
-            fputcsv($handle, ['Total Dana Dikeluarkan', $totalCAInitial + $totalTopup]);
-            fputcsv($handle, ['Total Pengeluaran Valid', $totalValidExpense]);
-            fputcsv($handle, ['Total Sisa Refund Kembali', $totalRefund]);
-            fputcsv($handle, []);
-            
+            $this->writeCsvRow($handle, ["REKAP BULANAN CASH ADVANCE - PT TECHNODRIVE ({$month}/{$year})"]);
+            $this->writeCsvRow($handle, ['Total CA Disetujui', $totalCAInitial]);
+            $this->writeCsvRow($handle, ['Total Top-Up Cair', $totalTopup]);
+            $this->writeCsvRow($handle, ['Total Dana Dikeluarkan', $totalCAInitial + $totalTopup]);
+            $this->writeCsvRow($handle, ['Total Pengeluaran Valid', $totalValidExpense]);
+            $this->writeCsvRow($handle, ['Total Sisa Refund Kembali', $totalRefund]);
+            $this->writeCsvRow($handle, []);
+
             // Rincian Akun Biaya
-            fputcsv($handle, ['RINCIAN PENGELUARAN VALID PER KATEGORI']);
-            fputcsv($handle, ['Material & Perlengkapan', $categories['material']]);
-            fputcsv($handle, ['Transportasi & Bensin', $categories['transport']]);
-            fputcsv($handle, ['Sewa Alat & Kendaraan', $categories['sewa_alat']]);
-            fputcsv($handle, ['Konsumsi & Makan', $categories['konsumsi']]);
-            fputcsv($handle, ['Lain-lain', $categories['lainnya']]);
-            fputcsv($handle, []);
-            
+            $this->writeCsvRow($handle, ['RINCIAN PENGELUARAN VALID PER KATEGORI']);
+            $this->writeCsvRow($handle, ['Material & Perlengkapan', $categories['material']]);
+            $this->writeCsvRow($handle, ['Transportasi & Bensin', $categories['transport']]);
+            $this->writeCsvRow($handle, ['Sewa Alat & Kendaraan', $categories['sewa_alat']]);
+            $this->writeCsvRow($handle, ['Konsumsi & Makan', $categories['konsumsi']]);
+            $this->writeCsvRow($handle, ['Lain-lain', $categories['lainnya']]);
+            $this->writeCsvRow($handle, []);
+
             // Daftar Rincian Dokumen CA
-            fputcsv($handle, ['DAFTAR CA PADA BULAN INI']);
-            fputcsv($handle, ['Nomor CA', 'Karyawan', 'Proyek', 'Status', 'Dana CA', 'Topup', 'Pengeluaran Valid', 'Refund']);
+            $this->writeCsvRow($handle, ['DAFTAR CA PADA BULAN INI']);
+            $this->writeCsvRow($handle, ['Nomor CA', 'Karyawan', 'Proyek', 'Status', 'Dana CA', 'Topup', 'Pengeluaran Valid', 'Refund']);
 
             foreach ($cas as $c) {
-                fputcsv($handle, [
+                $this->writeCsvRow($handle, [
                     $c->ca_number,
                     $c->user->name,
                     $c->project_name,
@@ -458,23 +457,22 @@ class ReportController extends Controller
     /**
      * Menghasilkan streaming file CSV untuk Laporan CA Menggantung (Outstanding).
      *
-     * @param  \Illuminate\Support\Collection  $cas Koleksi data CA yang berstatus outstanding.
-     * @return \Symfony\Component\HttpFoundation\StreamedResponse
+     * @param  Collection  $cas  Koleksi data CA yang berstatus outstanding.
      */
     private function exportOutstandingCsv($cas): StreamedResponse
     {
-        $fileName = "CA_Menggantung_" . date('Ymd') . ".csv";
+        $fileName = 'CA_Menggantung_'.date('Ymd').'.csv';
 
         return response()->streamDownload(function () use ($cas) {
             $handle = fopen('php://output', 'w');
-            
+
             // Header Laporan
-            fputcsv($handle, ['LAPORAN CASH ADVANCE MENGGANTUNG (OUTSTANDING) - PT TECHNODRIVE']);
-            fputcsv($handle, ['Nomor CA', 'Karyawan', 'Proyek', 'Status', 'Tanggal Cair', 'Jatuh Tempo', 'Sisa Hari', 'Overdue?', 'Saldo Awal', 'Sisa Saldo']);
+            $this->writeCsvRow($handle, ['LAPORAN CASH ADVANCE MENGGANTUNG (OUTSTANDING) - PT TECHNODRIVE']);
+            $this->writeCsvRow($handle, ['Nomor CA', 'Karyawan', 'Proyek', 'Status', 'Tanggal Cair', 'Jatuh Tempo', 'Sisa Hari', 'Overdue?', 'Saldo Awal', 'Sisa Saldo']);
 
             // Baris Data
             foreach ($cas as $c) {
-                fputcsv($handle, [
+                $this->writeCsvRow($handle, [
                     $c->ca_number,
                     $c->user->name,
                     $c->project_name,
@@ -495,23 +493,22 @@ class ReportController extends Controller
     /**
      * Menghasilkan streaming file CSV untuk Laporan Rekapitulasi Performa & Kepatuhan Karyawan.
      *
-     * @param  \Illuminate\Support\Collection  $employees Koleksi metrik kinerja staf.
-     * @return \Symfony\Component\HttpFoundation\StreamedResponse
+     * @param  Collection  $employees  Koleksi metrik kinerja staf.
      */
     private function exportKaryawanCsv($employees): StreamedResponse
     {
-        $fileName = "Rekap_Karyawan_" . date('Ymd') . ".csv";
+        $fileName = 'Rekap_Karyawan_'.date('Ymd').'.csv';
 
         return response()->streamDownload(function () use ($employees) {
             $handle = fopen('php://output', 'w');
-            
+
             // Header Laporan
-            fputcsv($handle, ['REKAP PERFORMA KARYAWAN CASH ADVANCE - PT TECHNODRIVE']);
-            fputcsv($handle, ['Nama Karyawan', 'Email', 'Departemen', 'Total CA', 'Total Nominal CA', 'Jumlah Telat Catat Struk', 'Jumlah Telat Refund', 'CA Aktif', 'CA Overdue']);
+            $this->writeCsvRow($handle, ['REKAP PERFORMA KARYAWAN CASH ADVANCE - PT TECHNODRIVE']);
+            $this->writeCsvRow($handle, ['Nama Karyawan', 'Email', 'Departemen', 'Total CA', 'Total Nominal CA', 'Jumlah Telat Catat Struk', 'Jumlah Telat Refund', 'CA Aktif', 'CA Overdue']);
 
             // Baris Data Performa Karyawan
             foreach ($employees as $row) {
-                fputcsv($handle, [
+                $this->writeCsvRow($handle, [
                     $row['user']->name,
                     $row['user']->email,
                     $row['user']->department ?: '-',
@@ -526,5 +523,24 @@ class ReportController extends Controller
 
             fclose($handle);
         }, $fileName, ['Content-Type' => 'text/csv']);
+    }
+
+    /**
+     * Menulis baris CSV sambil menetralkan potensi CSV Formula Injection (Excel/Calc).
+     */
+    private function writeCsvRow($handle, array $row): void
+    {
+        $sanitized = array_map(static function ($cell) {
+            if (! is_string($cell) || $cell === '') {
+                return $cell;
+            }
+            if (in_array($cell[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+                return "'".$cell;
+            }
+
+            return $cell;
+        }, $row);
+
+        fputcsv($handle, $sanitized);
     }
 }

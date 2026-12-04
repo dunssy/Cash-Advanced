@@ -23,14 +23,13 @@
             </a>
         </div>
         @if(isset($previewCaNumber))
-        <div class="px-3.5 py-1.5 bg-white rounded-full border shadow-xs d-flex align-items-center gap-2">
-            <span class="text-muted text-uppercase fw-bold" style="font-size: 11px;">Nomor Dokumen:</span>
-            <span class="font-mono fw-bold text-dark text-xs">{{ $previewCaNumber }}</span>
+        <div class="text-xs font-mono fw-bold text-slate-600">
+            No: <span class="text-[#050A1E]">{{ $previewCaNumber }}</span>
         </div>
         @endif
     </div>
 
-    <div class="card-commerce p-6 sm:p-7 w-full">
+    <div class="card-commerce p-4 sm:p-7 w-full">
         @if(isset($errors) && $errors->any())
             <div class="mb-5 p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl text-xs font-medium space-y-1">
                 <div class="font-bold font-head flex items-center space-x-1.5 text-rose-700">
@@ -46,59 +45,52 @@
         @endif
 
         @php
-            $defaultItems = old('items', [
+            $isEditDraft = isset($cashAdvance) && $cashAdvance->status === 'DRAFT';
+            $draftItemsFromDb = $isEditDraft
+                ? $cashAdvance->items->map(fn ($item) => [
+                    'category' => $item->category,
+                    'item_name' => $item->item_name,
+                    'quantity' => (float) $item->quantity,
+                    'unit' => $item->unit,
+                    'unit_price' => (float) $item->unit_price,
+                    'notes' => $item->notes ?? '',
+                ])->values()->toArray()
+                : [];
+            $defaultItems = old('items', !empty($draftItemsFromDb) ? $draftItemsFromDb : [
                 ['category' => 'material', 'item_name' => '', 'quantity' => 1, 'unit' => 'unit', 'unit_price' => '', 'notes' => ''],
             ]);
             if (!is_array($defaultItems) || count($defaultItems) === 0) {
                 $defaultItems = [['category' => 'material', 'item_name' => '', 'quantity' => 1, 'unit' => 'unit', 'unit_price' => '', 'notes' => '']];
             }
-            $defaultDueDate = old('due_date', now()->addDays(7)->format('Y-m-d'));
+            $defaultProjectStartDate = old('project_start_date', $isEditDraft && $cashAdvance->project_start_date ? $cashAdvance->project_start_date->format('Y-m-d') : now()->format('Y-m-d'));
+            $defaultDueDate = old('due_date', $isEditDraft && $cashAdvance->due_date ? $cashAdvance->due_date->format('Y-m-d') : now()->addDays(7)->format('Y-m-d'));
+            $defaultCategory = old('category', $isEditDraft ? ($cashAdvance->category ?? '') : '');
+            $defaultProjectName = old('project_name', $isEditDraft ? ($cashAdvance->project_name === 'Draf Pengajuan CA' ? '' : $cashAdvance->project_name) : '');
+            $defaultAtasanId = old('atasan_id', $isEditDraft ? ($cashAdvance->atasan_id ?? auth()->user()->manager_id ?? '') : (auth()->user()->manager_id ?? ''));
+            $defaultPurpose = old('purpose', $isEditDraft ? ($cashAdvance->purpose ?? '') : '');
         @endphp
-        <form id="ca-create-form" action="{{ route('cash-advances.store') }}" method="POST" enctype="multipart/form-data" class="space-y-6"
-            x-data="caCreateForm(@js(old('category', '')), @js($defaultItems), @js($defaultDueDate), @js(old('project_name', '')), @js(old('atasan_id', auth()->user()->manager_id ?? '')), @js(old('purpose', '')))"
-            @submit="clearDraft()">
+        <form id="ca-create-form" action="{{ $isEditDraft ? route('cash-advances.update', $cashAdvance) : route('cash-advances.store') }}" method="POST" enctype="multipart/form-data" class="space-y-6"
+            x-data="caCreateForm(@js($defaultCategory), @js($defaultItems), @js($defaultProjectStartDate), @js($defaultDueDate), @js($defaultProjectName), @js($defaultAtasanId), @js($defaultPurpose), {{ $isEditDraft ? 'true' : 'false' }})">
             @csrf
+            @if($isEditDraft)
+                @method('PUT')
+            @endif
 
-            <!-- Indikator Auto-Save Draft -->
-            <div class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-                <div class="flex items-center gap-2 text-slate-600">
-                    <span class="w-2 h-2 rounded-full" :class="draftSavedAt ? 'bg-emerald-500' : 'bg-slate-300'"></span>
-                    <span x-text="draftSavedAt ? ('Draft formulir tersimpan otomatis (' + draftSavedAt + ')') : 'Auto-save draft formulir aktif'"></span>
-                </div>
-                <button type="button" x-show="draftSavedAt" @click="resetDraft()"
-                    class="text-[11px] font-head font-semibold text-rose-600 hover:text-rose-800 underline">
-                    Reset Draft
-                </button>
-            </div>
-
-            <!-- Kategori Pengajuan CA (Berwarna: Hijau / Merah / Kuning) -->
+            <!-- Kategori Pengajuan CA -->
             <div>
-                <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-                    <label class="block text-xs font-head font-bold text-[#050A1E] uppercase tracking-wider mb-0">
-                        Kategori Pengajuan CA <span class="text-rose-500">*</span>
-                    </label>
-                    <div class="flex flex-wrap items-center gap-1.5">
-                        @foreach(\App\Models\CashAdvance::CATEGORIES as $catKey => $catLabel)
-                            @php
-                                $style = \App\Models\CashAdvance::CATEGORY_STYLES[$catKey];
-                            @endphp
-                            <span class="badge-retail text-[11px] font-bold inline-flex items-center gap-1.5 {{ $style['badge'] }}">
-                                <span class="w-2 h-2 rounded-full {{ $style['dot'] }}"></span>
-                                <span>{{ $style['color_name'] }}: {{ $catLabel }}</span>
-                            </span>
-                        @endforeach
-                    </div>
-                </div>
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <label class="block text-xs font-head font-semibold text-[#050A1E] mb-2">
+                    Kategori Pengajuan CA <span class="text-rose-500">*</span>
+                </label>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
                     @foreach(\App\Models\CashAdvance::CATEGORIES as $catKey => $catLabel)
                         @php
                             $style = \App\Models\CashAdvance::CATEGORY_STYLES[$catKey];
                         @endphp
-                        <label class="relative flex flex-col gap-2 p-3.5 rounded-[14px] border cursor-pointer transition select-none"
+                        <label class="relative flex flex-col gap-2 p-3.5 rounded-[14px] border cursor-pointer transition select-none focus-within:ring-2 focus-within:ring-[#FF3C00] focus-within:ring-offset-2"
                             :class="selectedCategory === '{{ $catKey }}' ? '{{ $style['card_active'] }}' : 'bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50/70'">
                             <input type="radio" name="category" value="{{ $catKey }}" x-model="selectedCategory" required class="sr-only">
                             <div class="flex items-center justify-between gap-2">
-                                <span class="badge-retail text-[10px] font-head font-bold uppercase tracking-wider border {{ $style['badge_pill'] }}">
+                                <span class="badge-retail text-xs font-head font-bold border {{ $style['badge_pill'] }}">
                                     {{ $style['color_name'] }}
                                 </span>
                                 <span class="w-2.5 h-2.5 rounded-full transition"
@@ -106,78 +98,92 @@
                             </div>
                             <div class="min-w-0">
                                 <span class="block text-xs font-head font-bold text-[#050A1E] leading-snug">{{ $catLabel }}</span>
-                                <span class="block text-[11px] text-slate-500 mt-0.5 leading-snug">{{ $style['desc'] }}</span>
+                                <span class="block text-xs text-slate-500 mt-0.5 leading-snug">{{ $style['desc'] }}</span>
                             </div>
                         </label>
                     @endforeach
                 </div>
-                <p class="text-[11px] text-bodygrey mt-1.5">Pilih warna kategori sesuai kebutuhan pengajuan agar Atasan dapat memfilter CA berdasarkan kategori.</p>
             </div>
             <!-- Nama Proyek -->
             <div>
-                <label for="project_name_input" class="block text-xs font-head font-bold text-[#050A1E] uppercase tracking-wider mb-1.5">
+                <label for="project_name_input" class="block text-xs font-head font-bold text-[#050A1E] mb-1.5">
                     Nama Proyek <span class="text-rose-500">*</span>
                 </label>
                 <input id="project_name_input" type="text" name="project_name" x-model="projectName" required
                     class="w-full input-commerce"
                     placeholder="Masukkan nama proyek atau kebutuhan...">
-                <p class="text-[11px] text-bodygrey mt-1">Kode proyek akan dibuat otomatis oleh sistem.</p>
             </div>
-
-            @if(!auth()->user()->isKaryawan())
-            <!-- Upload File Lampiran (Hanya untuk non-Karyawan jika diperlukan) -->
-            <div>
-                <label for="ca_attachment_input" class="block text-xs font-head font-bold text-[#050A1E] uppercase tracking-wider mb-1.5">
-                    Lampiran Dokumen / Proposal Proyek
-                </label>
-                <input id="ca_attachment_input" type="file" name="attachment" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
-                    class="w-full input-commerce bg-white text-xs file:mr-3 file:py-1.5 file:px-3.5 file:rounded-full file:border-0 file:text-xs file:font-head file:font-semibold file:bg-[#050A1E] file:text-white hover:file:bg-[#FF3C00] cursor-pointer">
-                <p class="text-[11px] text-bodygrey mt-1">
-                    Maksimal 1 file (PDF, JPG, PNG, DOC, atau DOCX, maks 10 MB).
-                </p>
-                <p id="ca_attachment_name" class="text-xs font-mono font-semibold text-[#FF3C00] mt-1"></p>
-            </div>
-            @endif
 
             <!-- Tujuan Proyek (Catatan Deskripsi Sederhana) -->
             <div>
-                <label for="purpose_input" class="block text-xs font-head font-bold text-[#050A1E] uppercase tracking-wider mb-1.5">
-                    Catatan / Deskripsi Tujuan Proyek <span class="text-rose-500">*</span>
+                <label for="purpose_input" class="block text-xs font-head font-semibold text-[#050A1E] mb-1.5">
+                    Tujuan Proyek <span class="text-rose-500">*</span>
                 </label>
                 <textarea id="purpose_input" name="purpose" x-model="purpose" rows="3" required
                     class="w-full input-commerce leading-relaxed"
-                    placeholder="Tulis catatan singkat tujuan proyek dan kebutuhan operasional..."></textarea>
+                    placeholder="Jelaskan tujuan proyek dan kebutuhan dananya..."></textarea>
             </div>
 
-            <!-- Pilih Atasan & Target Tanggal Selesai Proyek (Kalender) -->
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <!-- Pilih Atasan, Tanggal Proyek Dimulai, & Target Tanggal Selesai Proyek -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-5 items-start">
                 <!-- Pilih Atasan Penyetuju -->
-                <div>
-                    <label for="atasan_id_select" class="block text-xs font-head font-bold text-[#050A1E] uppercase tracking-wider mb-1.5">
-                        Atasan Penyetuju (Approve Man) @if(auth()->user()->isKaryawan())<span class="text-rose-500">*</span>@endif
+                <div class="md:col-span-2 lg:col-span-5">
+                    <label for="atasan_id_select" class="block text-xs font-head font-bold text-[#050A1E] mb-1.5 whitespace-nowrap">
+                        Atasan Penyetuju @if(auth()->user()->isKaryawan())<span class="text-rose-500">*</span>@endif
                     </label>
                     @if(auth()->user()->isKaryawan())
-                        <select id="atasan_id_select" name="atasan_id" x-model="atasanId" required class="w-full input-commerce bg-white">
-                            <option value="">-- Pilih Atasan Anda --</option>
-                            @foreach($atasans as $atasan)
-                                <option value="{{ $atasan->id }}">
-                                    {{ $atasan->name }}@if($atasan->department) ({{ $atasan->department }})@endif
-                                </option>
-                            @endforeach
-                        </select>
-                        <p class="text-[11px] text-bodygrey mt-1">Pilih atasan langsung Anda. Atasan & Direktur berhak meninjau dan menyesuaikan RAB sebelum pencairan.</p>
+                        @php
+                            $approverList = ($atasans ?? auth()->user()->allowedApprovers())->values();
+                        @endphp
+                        @if($approverList->count() === 1)
+                            @php $lockedAtasan = $approverList->first(); @endphp
+                            <input type="hidden" name="atasan_id" value="{{ $lockedAtasan->id }}">
+                            <div class="w-full input-commerce bg-slate-100 text-slate-800 flex items-center justify-between gap-2 cursor-not-allowed select-none">
+                                <span class="truncate font-semibold">
+                                    {{ $lockedAtasan->name }}@if($lockedAtasan->department) ({{ $lockedAtasan->department }})@endif
+                                </span>
+                                <i data-lucide="lock" class="w-3.5 h-3.5 text-slate-500 flex-shrink-0" title="Atasan ditetapkan oleh Direktur"></i>
+                            </div>
+                        @elseif($approverList->count() > 1)
+                            <select id="atasan_id_select" name="atasan_id" x-model="atasanId" required class="w-full input-commerce bg-white">
+                                @foreach($approverList as $atasan)
+                                    <option value="{{ $atasan->id }}">
+                                        {{ $atasan->name }}@if($atasan->department) ({{ $atasan->department }})@endif
+                                    </option>
+                                @endforeach
+                            </select>
+                        @else
+                            <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
+                                Belum ada Atasan penyetuju yang ditetapkan oleh Direktur.
+                            </div>
+                        @endif
                     @else
                         <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 flex items-center gap-2">
                             <i data-lucide="shield-check" class="w-4 h-4 text-[#FF3C00] flex-shrink-0"></i>
-                            <span>Pengajuan oleh <strong>{{ strtoupper(auth()->user()->role) }}</strong> diteruskan langsung ke <strong>Direktur</strong> untuk persetujuan & transfer.</span>
+                            <span>Pengajuan <strong>{{ strtoupper(auth()->user()->role) }}</strong> langsung diteruskan ke <strong>Direktur</strong>.</span>
                         </div>
                     @endif
                 </div>
 
-                <!-- Target Waktu Beres Proyek (Kalender) -->
-                <div>
-                    <label for="due_date_picker" class="block text-xs font-head font-bold text-[#050A1E] uppercase tracking-wider mb-1.5">
-                        Target Tanggal Proyek Selesai (Kalender) <span class="text-rose-500">*</span>
+                <!-- Tanggal Proyek Dimulai -->
+                <div class="lg:col-span-3">
+                    <label for="project_start_date_picker" class="block text-xs font-head font-semibold text-[#050A1E] mb-1.5 whitespace-nowrap">
+                        Tanggal Proyek Dimulai <span class="text-rose-500">*</span>
+                    </label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400 pointer-events-none">
+                            <i data-lucide="calendar" class="w-4 h-4 text-[#FF3C00]"></i>
+                        </span>
+                        <input id="project_start_date_picker" type="text" name="project_start_date" x-model="projectStartDate" required readonly
+                            class="w-full pl-10 input-commerce bg-white font-mono font-semibold text-[#050A1E] cursor-pointer"
+                            placeholder="Pilih tanggal mulai...">
+                    </div>
+                </div>
+
+                <!-- Target Tanggal Proyek Selesai -->
+                <div class="lg:col-span-4">
+                    <label for="due_date_picker" class="block text-xs font-head font-semibold text-[#050A1E] mb-1.5 whitespace-nowrap">
+                        Target Tanggal Proyek Selesai <span class="text-rose-500">*</span>
                     </label>
                     <div class="relative">
                         <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400 pointer-events-none">
@@ -185,22 +191,7 @@
                         </span>
                         <input id="due_date_picker" type="text" name="due_date" x-model="dueDate" required readonly
                             class="w-full pl-10 input-commerce bg-white font-mono font-semibold text-[#050A1E] cursor-pointer"
-                            placeholder="Klik untuk pilih tanggal selesai di kalender...">
-                    </div>
-                    <div class="flex flex-wrap items-center gap-1.5 mt-2">
-                        <span class="text-[11px] text-slate-500 font-semibold mr-1">Pilih cepat:</span>
-                        <button type="button" @click="setQuickDueDate(7)"
-                            class="px-2.5 py-1 rounded-full text-[11px] font-head font-semibold border border-slate-200 bg-slate-50 hover:bg-[#FF3C00] hover:text-white hover:border-[#FF3C00] transition">
-                            +1 Minggu (7 Hari)
-                        </button>
-                        <button type="button" @click="setQuickDueDate(14)"
-                            class="px-2.5 py-1 rounded-full text-[11px] font-head font-semibold border border-slate-200 bg-slate-50 hover:bg-[#FF3C00] hover:text-white hover:border-[#FF3C00] transition">
-                            +2 Minggu (14 Hari)
-                        </button>
-                        <button type="button" @click="setQuickDueDate(30)"
-                            class="px-2.5 py-1 rounded-full text-[11px] font-head font-semibold border border-slate-200 bg-slate-50 hover:bg-[#FF3C00] hover:text-white hover:border-[#FF3C00] transition">
-                            +1 Bulan (30 Hari)
-                        </button>
+                            placeholder="Pilih tanggal selesai...">
                     </div>
                     <p class="text-[11px] text-slate-600 mt-1 font-mono" x-text="dueDateSummary"></p>
                 </div>
@@ -211,12 +202,12 @@
                 <div class="px-4 py-2.5 bg-slate-100 border-b border-slate-300 flex flex-wrap items-center justify-between gap-2">
                     <div class="flex items-center gap-2">
                         <i data-lucide="table" class="w-4 h-4 text-[#FF3C00]"></i>
-                        <h3 class="text-xs font-head font-bold uppercase tracking-wider text-[#050A1E] mb-0">
+                        <h3 class="text-xs font-head font-bold text-[#050A1E] mb-0">
                             Rencana Anggaran Biaya (RAB) <span class="text-rose-500">*</span>
                         </h3>
                     </div>
                     <button type="button" @click="addItem()"
-                        class="px-3 py-1 rounded-md bg-[#050A1E] hover:bg-[#FF3C00] text-white text-xs font-head font-semibold inline-flex items-center gap-1 transition">
+                        class="min-h-[44px] sm:min-h-[36px] px-3.5 py-2 rounded-md bg-[#050A1E] hover:bg-[#FF3C00] text-white text-xs font-head font-semibold inline-flex items-center gap-1.5 transition">
                         <i data-lucide="plus" class="w-3.5 h-3.5"></i>
                         <span>Tambah Baris</span>
                     </button>
@@ -243,7 +234,7 @@
                                     <td class="border-r border-slate-200 py-1.5 px-2 text-center font-mono text-slate-500" x-text="index + 1"></td>
                                     <td class="border-r border-slate-200 p-1">
                                         <select :name="'items[' + index + '][category]'" x-model="item.category" required
-                                            class="w-full border border-slate-200 rounded px-2 py-1.5 text-xs bg-white focus:border-[#FF3C00] focus:outline-none">
+                                            class="w-full border border-slate-200 rounded px-2 py-1.5 text-xs bg-white focus:border-[#FF3C00] focus:ring-2 focus:ring-[#FF3C00]/25">
                                             <option value="material">Material</option>
                                             <option value="transport">Transportasi</option>
                                             <option value="sewa_alat">Sewa Alat</option>
@@ -253,34 +244,34 @@
                                     </td>
                                     <td class="border-r border-slate-200 p-1">
                                         <input type="text" :name="'items[' + index + '][item_name]'" x-model="item.item_name" required
-                                            class="w-full border border-slate-200 rounded px-2 py-1.5 text-xs focus:border-[#FF3C00] focus:outline-none"
+                                            class="w-full border border-slate-200 rounded px-2 py-1.5 text-xs focus:border-[#FF3C00] focus:ring-2 focus:ring-[#FF3C00]/25"
                                             placeholder="Contoh: Kertas A4 80gr">
                                     </td>
                                     <td class="border-r border-slate-200 p-1">
                                         <input type="number" :name="'items[' + index + '][quantity]'" x-model.number="item.quantity" required min="0.01" step="0.01"
-                                            class="w-full border border-slate-200 rounded px-2 py-1.5 text-xs font-mono text-center focus:border-[#FF3C00] focus:outline-none">
+                                            class="w-full border border-slate-200 rounded px-2 py-1.5 text-xs font-mono text-center focus:border-[#FF3C00] focus:ring-2 focus:ring-[#FF3C00]/25">
                                     </td>
                                     <td class="border-r border-slate-200 p-1">
                                         <input type="text" :name="'items[' + index + '][unit]'" x-model="item.unit" required
-                                            class="w-full border border-slate-200 rounded px-2 py-1.5 text-xs focus:border-[#FF3C00] focus:outline-none"
+                                            class="w-full border border-slate-200 rounded px-2 py-1.5 text-xs focus:border-[#FF3C00] focus:ring-2 focus:ring-[#FF3C00]/25"
                                             placeholder="rim / unit">
                                     </td>
                                     <td class="border-r border-slate-200 p-1">
                                         <input type="number" :name="'items[' + index + '][unit_price]'" x-model.number="item.unit_price" required min="0" step="1"
-                                            class="w-full border border-slate-200 rounded px-2 py-1.5 text-xs font-mono text-right focus:border-[#FF3C00] focus:outline-none"
+                                            class="w-full border border-slate-200 rounded px-2 py-1.5 text-xs font-mono text-right focus:border-[#FF3C00] focus:ring-2 focus:ring-[#FF3C00]/25"
                                             placeholder="50000">
                                     </td>
                                     <td class="border-r border-slate-200 py-1.5 px-2.5 text-right font-mono font-bold text-[#050A1E] whitespace-nowrap bg-slate-50/50"
                                         x-text="formatRupiah(itemSubtotal(item))"></td>
                                     <td class="border-r border-slate-200 p-1">
                                         <input type="text" :name="'items[' + index + '][notes]'" x-model="item.notes"
-                                            class="w-full border border-slate-200 rounded px-2 py-1.5 text-xs focus:border-[#FF3C00] focus:outline-none"
+                                            class="w-full border border-slate-200 rounded px-2 py-1.5 text-xs focus:border-[#FF3C00] focus:ring-2 focus:ring-[#FF3C00]/25"
                                             placeholder="Opsional...">
                                     </td>
                                     <td class="p-1 text-center">
                                         <button type="button" @click="removeItem(index)" x-show="items.length > 1"
-                                            class="p-1.5 text-rose-600 hover:bg-rose-50 rounded transition" title="Hapus baris">
-                                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                            class="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] inline-flex items-center justify-center p-1.5 text-rose-600 hover:bg-rose-50 rounded transition" title="Hapus baris" aria-label="Hapus baris">
+                                            <i data-lucide="trash-2" class="w-3.5 h-3.5" aria-hidden="true"></i>
                                         </button>
                                     </td>
                                 </tr>
@@ -289,7 +280,7 @@
                         <tfoot>
                             <tr class="bg-slate-100 border-t-2 border-slate-300">
                                 <td colspan="6" class="border-r border-slate-200 py-2.5 px-3 text-right font-head font-bold text-xs uppercase text-[#050A1E]">
-                                    Total Nominal Pengajuan (Akumulasi RAB)
+                                    Total RAB
                                 </td>
                                 <td class="border-r border-slate-200 py-2.5 px-2.5 text-right font-mono font-black text-sm text-[#FF3C00] whitespace-nowrap"
                                     x-text="formatRupiah(totalRab)"></td>
@@ -300,13 +291,17 @@
                 </div>
             </div>
 
-            <div class="pt-3 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-3 border-t border-slate-100">
-                <a href="{{ route('cash-advances.index') }}" class="btn-secondary py-2.5 px-4 text-xs text-center justify-center rounded-full">
+            <div class="pt-3 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5 sm:gap-3 border-t border-slate-100">
+                <a href="{{ $isEditDraft ? route('cash-advances.show', $cashAdvance) : route('cash-advances.index') }}" class="btn-secondary py-2.5 px-4 text-xs text-center justify-center rounded-full w-full sm:w-auto">
                     Batal
                 </a>
-                <button type="submit" class="btn-primary py-2.5 px-5 justify-center rounded-full">
+                <button type="submit" name="submit_action" value="draft" formnovalidate class="btn-dark py-2.5 px-5 text-xs justify-center rounded-full inline-flex items-center gap-1.5 w-full sm:w-auto">
+                    <i data-lucide="save" class="w-4 h-4 text-amber-400"></i>
+                    <span>Simpan Draf</span>
+                </button>
+                <button type="submit" name="submit_action" value="submit" class="btn-primary py-2.5 px-5 justify-center rounded-full inline-flex items-center gap-1.5 w-full sm:w-auto">
                     <i data-lucide="send" class="w-4 h-4"></i>
-                    <span>Kirim Pengajuan CA</span>
+                    <span>Submit Pengajuan CA</span>
                 </button>
             </div>
         </form>
@@ -318,41 +313,59 @@
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
     <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/id.js"></script>
     <script>
-        function caCreateForm(initialCategory, initialItems, initialDueDate, initialProjectName, initialAtasanId, initialPurpose) {
-            const DRAFT_KEY = 'ca_create_draft_{{ auth()->id() }}';
-            const hasOldInput = @json(session()->hasOldInput());
-
+        function caCreateForm(initialCategory, initialItems, initialProjectStartDate, initialDueDate, initialProjectName, initialAtasanId, initialPurpose, isEditDraft = false) {
             return {
                 selectedCategory: initialCategory || '',
                 items: initialItems || [],
+                projectStartDate: initialProjectStartDate || '',
                 dueDate: initialDueDate || '',
                 projectName: initialProjectName || '',
                 atasanId: initialAtasanId ? String(initialAtasanId) : '',
                 purpose: initialPurpose || '',
-                draftSavedAt: '',
+                fpStartInstance: null,
                 fpInstance: null,
 
                 init() {
-                    if (!hasOldInput) {
-                        this.restoreDraft();
-                    }
-
-                    this.$watch('selectedCategory', () => this.saveDraft());
-                    this.$watch('items', () => this.saveDraft(), { deep: true });
-                    this.$watch('dueDate', () => this.saveDraft());
-                    this.$watch('projectName', () => this.saveDraft());
-                    this.$watch('atasanId', () => this.saveDraft());
-                    this.$watch('purpose', () => this.saveDraft());
+                    this.$watch('projectStartDate', (val) => {
+                        if (this.fpInstance && val) {
+                            const todayStr = new Date().toISOString().slice(0, 10);
+                            const minDue = val > todayStr ? val : todayStr;
+                            this.fpInstance.set('minDate', minDue);
+                            if (this.dueDate && this.dueDate < minDue) {
+                                this.dueDate = minDue;
+                                this.fpInstance.setDate(minDue, true);
+                            }
+                        }
+                    });
 
                     this.$nextTick(() => {
+                        const startEl = document.getElementById('project_start_date_picker');
+                        if (startEl && typeof flatpickr !== 'undefined') {
+                            this.fpStartInstance = flatpickr(startEl, {
+                                locale: 'id',
+                                dateFormat: 'Y-m-d',
+                                altInput: true,
+                                altFormat: 'd F Y',
+                                defaultDate: this.projectStartDate,
+                                onChange: (selectedDates, dateStr) => {
+                                    this.projectStartDate = dateStr;
+                                }
+                            });
+                        } else if (startEl) {
+                            startEl.removeAttribute('readonly');
+                            startEl.type = 'date';
+                        }
+
                         const el = document.getElementById('due_date_picker');
                         if (el && typeof flatpickr !== 'undefined') {
+                            const todayStr = new Date().toISOString().slice(0, 10);
+                            const minDue = (this.projectStartDate && this.projectStartDate > todayStr) ? this.projectStartDate : 'today';
                             this.fpInstance = flatpickr(el, {
                                 locale: 'id',
                                 dateFormat: 'Y-m-d',
                                 altInput: true,
                                 altFormat: 'd F Y',
-                                minDate: 'today',
+                                minDate: minDue,
                                 defaultDate: this.dueDate,
                                 onChange: (selectedDates, dateStr) => {
                                     this.dueDate = dateStr;
@@ -365,72 +378,13 @@
                     });
                 },
 
-                saveDraft() {
-                    try {
-                        const payload = {
-                            selectedCategory: this.selectedCategory,
-                            items: this.items,
-                            dueDate: this.dueDate,
-                            projectName: this.projectName,
-                            atasanId: this.atasanId,
-                            purpose: this.purpose,
-                            savedAt: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
-                        };
-                        localStorage.setItem(DRAFT_KEY, JSON.stringify(payload));
-                        this.draftSavedAt = payload.savedAt;
-                    } catch (e) {}
-                },
-
-                restoreDraft() {
-                    try {
-                        const raw = localStorage.getItem(DRAFT_KEY);
-                        if (!raw) return;
-                        const data = JSON.parse(raw);
-                        if (data.selectedCategory) this.selectedCategory = data.selectedCategory;
-                        if (Array.isArray(data.items) && data.items.length > 0) this.items = data.items;
-                        if (data.dueDate) this.dueDate = data.dueDate;
-                        if (data.projectName) this.projectName = data.projectName;
-                        if (data.atasanId) this.atasanId = String(data.atasanId);
-                        if (data.purpose) this.purpose = data.purpose;
-                        if (data.savedAt) this.draftSavedAt = data.savedAt;
-                    } catch (e) {}
-                },
-
-                resetDraft() {
-                    this.clearDraft();
-                    this.selectedCategory = '';
-                    this.projectName = '';
-                    this.purpose = '';
-                    this.items = [{ category: 'material', item_name: '', quantity: 1, unit: 'unit', unit_price: '', notes: '' }];
-                },
-
-                clearDraft() {
-                    try {
-                        localStorage.removeItem(DRAFT_KEY);
-                        this.draftSavedAt = '';
-                    } catch (e) {}
-                },
-
-                setQuickDueDate(days) {
-                    const d = new Date();
-                    d.setDate(d.getDate() + days);
-                    const yyyy = d.getFullYear();
-                    const mm = String(d.getMonth() + 1).padStart(2, '0');
-                    const dd = String(d.getDate()).padStart(2, '0');
-                    const formatted = `${yyyy}-${mm}-${dd}`;
-                    this.dueDate = formatted;
-                    if (this.fpInstance) {
-                        this.fpInstance.setDate(formatted, true);
-                    }
-                },
-
                 get dueDateSummary() {
-                    if (!this.dueDate) return 'Klik kolom tanggal atau tombol cepat di atas.';
-                    const today = new Date();
-                    today.setHours(0, 0, 0, 0);
+                    if (!this.dueDate) return 'Klik kolom tanggal di atas.';
+                    const start = this.projectStartDate ? new Date(this.projectStartDate + 'T00:00:00') : new Date();
+                    start.setHours(0, 0, 0, 0);
                     const target = new Date(this.dueDate + 'T00:00:00');
-                    const diffDays = Math.round((target - today) / (1000 * 60 * 60 * 24));
-                    return `Durasi proyek: ${diffDays} hari dari hari ini (beres tanggal ${target.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })})`;
+                    const diffDays = Math.round((target - start) / (1000 * 60 * 60 * 24));
+                    return `Durasi proyek: ${diffDays} hari (${start.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })} - ${target.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })})`;
                 },
 
                 addItem() {

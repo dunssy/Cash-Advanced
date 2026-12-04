@@ -4,31 +4,26 @@
 @section('page_title', 'Edit Transaksi Pengeluaran')
 
 @section('content')
-<div class="max-w-2xl mx-auto">
+<div class="w-full">
     <!-- Top Navigation -->
     <div class="mb-4 pb-2 border-b border-slate-200">
-        <a href="{{ route('cash-advances.show', $cashAdvance) }}" class="btn-secondary btn-sm px-3.5 py-1.5 d-inline-flex align-items-center gap-1.5 fw-semibold shadow-xs rounded-full text-xs font-head transition active:scale-95">
+        <a href="{{ route('cash-advances.show', $cashAdvance) }}" class="btn-secondary btn-sm px-3.5 py-1.5 inline-flex items-center gap-1.5 font-semibold text-xs font-head">
             <i data-lucide="arrow-left" class="w-4 h-4 text-slate-500"></i>
             <span>Kembali ke CA {{ $cashAdvance->ca_number }}</span>
         </a>
-    </div>
-
-    <div class="mb-5">
-        <h1 class="text-xl sm:text-2xl font-head font-bold text-[#050A1E] tracking-tight">Edit Transaksi Pengeluaran</h1>
     </div>
 
     @if($expense->verification_status === 'NEEDS_REVISION')
         <div class="mb-5 p-4 bg-orange-50 border border-[#FF3C00]/40 rounded-[15px] text-xs text-orange-950 flex items-start space-x-3">
             <i data-lucide="alert-triangle" class="w-5 h-5 text-[#FF3C00] flex-shrink-0 mt-0.5"></i>
             <div>
-                <span class="font-head font-bold uppercase tracking-wide text-[#050A1E]">Catatan Perbaikan dari Finance:</span>
-                <p class="mt-1 leading-relaxed italic">"{{ $expense->verification_notes }}"</p>
-                <span class="text-xs text-orange-900 block mt-1">Silakan sesuaikan data atau unggah ulang struk yang lebih jelas di bawah ini.</span>
+                <span class="font-head font-bold text-[#050A1E]">Catatan Perbaikan:</span>
+                <p class="mt-1 leading-relaxed italic mb-0">"{{ $expense->verification_notes }}"</p>
             </div>
         </div>
     @endif
 
-    <div class="card-commerce p-6 sm:p-7">
+    <div class="card-commerce p-4 sm:p-6 lg:p-7">
         <form action="{{ route('expenses.update', $expense) }}" method="POST" enctype="multipart/form-data" class="space-y-5">
             @csrf
             @method('PUT')
@@ -51,8 +46,8 @@
                     Nominal Transaksi (Rp) <span class="text-rose-500">*</span>
                 </label>
                 <div class="relative">
-                    <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-xs font-mono font-bold text-slate-400">Rp</span>
-                    <input type="number" name="amount" value="{{ old('amount', (int)$expense->amount) }}" required min="1" step="1"
+                    <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-xs font-mono font-bold text-slate-500">Rp</span>
+                    <input type="number" name="amount" value="{{ old('amount', (float)$expense->amount) }}" required min="0.01" step="0.01"
                         class="w-full pl-11 input-commerce font-mono font-bold text-slate-900">
                 </div>
             </div>
@@ -126,7 +121,7 @@
                             </div>
                         </div>
                     @empty
-                        <span class="text-xs text-slate-400 italic">Belum ada file struk terunggah untuk transaksi ini.</span>
+                        <span class="text-xs text-slate-600 italic">Belum ada file struk terunggah untuk transaksi ini.</span>
                     @endforelse
                 </div>
             </div>

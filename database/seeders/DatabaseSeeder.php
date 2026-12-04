@@ -11,106 +11,159 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-    
-
-        // 2. Seed 1 Akun User untuk Masing-Masing dari 5 Role (Untuk Testing Sistem dari Awal)
-        $commonPassword = Hash::make('password');
-
-        $direktur = User::updateOrCreate(
-            ['email' => 'direktur@technodrives.co.id'],
+        // 1. Seed Pengaturan Sistem Default (Idempoten, tidak menimpa pengaturan yang sudah diubah)
+        $defaultSettings = [
             [
-                'name' => 'Bambang Soedirgo',
-                'password' => $commonPassword,
-                'role' => 'direktur',
-                'department' => ['Direksi', 'Manajemen Eksekutif'],
-                'avatar' => 'avatars/bambang.jpg',
-                'phone' => '081122334455',
-                'bank_name' => 'BCA',
-                'bank_account_number' => '1112223334',
-                'bank_account_holder' => 'Bambang Soedirgo',
-                'is_active' => true,
-            ]
-        );
-
-        User::updateOrCreate(
-            ['email' => 'admin@technodrives.co.id'],
+                'key' => 'max_ca_duration_days',
+                'value' => '60',
+                'type' => 'number',
+                'label' => 'Durasi Maksimal Cash Advance (Hari)',
+                'description' => 'Batas hari maksimal penggunaan dana CA sejak tanggal pencairan sebelum status menjadi overdue.',
+            ],
             [
-                'name' => 'Super Admin IT',
-                'password' => $commonPassword,
+                'key' => 'topup_nominal_threshold',
+                'value' => '5000000',
+                'type' => 'number',
+                'label' => 'Ambang Nominal Top-Up Tanpa Direktur (Rp)',
+                'description' => 'Batas maksimal nominal Top-Up sebelum wajib persetujuan Direktur.',
+            ],
+            [
+                'key' => 'topup_percent_threshold',
+                'value' => '50',
+                'type' => 'number',
+                'label' => 'Ambang Persentase Top-Up (%)',
+                'description' => 'Batas maksimal persentase akumulasi Top-Up terhadap nilai awal CA sebelum wajib persetujuan Direktur.',
+            ],
+            [
+                'key' => 'topup_max_times_before_direktur',
+                'value' => '2',
+                'type' => 'number',
+                'label' => 'Maksimal Frekuensi Top-Up Tanpa Direktur',
+                'description' => 'Jumlah maksimal pengajuan Top-Up dalam 1 CA sebelum wajib persetujuan Direktur.',
+            ],
+            [
+                'key' => 'low_balance_warning_percent',
+                'value' => '20',
+                'type' => 'number',
+                'label' => 'Batas Peringatan Saldo Menipis (%)',
+                'description' => 'Persentase sisa saldo kas yang memicu peringatan saldo menipis.',
+            ],
+            [
+                'key' => 'settlement_deadline_days',
+                'value' => '3',
+                'type' => 'number',
+                'label' => 'Batas Waktu Pengembalian Sisa Kas (Hari Kerja)',
+                'description' => 'Batas hari kerja karyawan wajib menyetorkan sisa kas setelah proyek selesai.',
+            ],
+            [
+                'key' => 'late_expense_threshold_days',
+                'value' => '1',
+                'type' => 'number',
+                'label' => 'Batas Keterlambatan Catat Struk (Hari)',
+                'description' => 'Selisih hari antara tanggal transaksi struk dan tanggal pencatatan di sistem.',
+            ],
+            [
+                'key' => 'company_bank_name',
+                'value' => 'BCA',
+                'type' => 'text',
+                'label' => 'Nama Bank Rekening Perusahaan',
+                'description' => 'Nama bank tujuan pengembalian sisa saldo Cash Advance (refund).',
+            ],
+            [
+                'key' => 'company_bank_account',
+                'value' => '-',
+                'type' => 'text',
+                'label' => 'Nomor Rekening Perusahaan',
+                'description' => 'Nomor rekening resmi PT Technodrives Indonesia untuk refund sisa kas.',
+            ],
+            [
+                'key' => 'company_bank_holder',
+                'value' => 'PT Technodrives Indonesia',
+                'type' => 'text',
+                'label' => 'Atas Nama Rekening Perusahaan',
+                'description' => 'Nama pemilik rekening resmi perusahaan.',
+            ],
+            [
+                'key' => 'google_oauth_enabled',
+                'value' => '1',
+                'type' => 'boolean',
+                'label' => 'Aktifkan Login Google OAuth (SSO)',
+                'description' => 'Menampilkan atau menyembunyikan tombol Masuk dengan Google pada halaman login.',
+            ],
+            [
+                'key' => 'google_oauth_client_id',
+                'value' => '',
+                'type' => 'text',
+                'label' => 'Google OAuth Client ID (Opsional)',
+                'description' => 'Kosongkan untuk menggunakan GOOGLE_CLIENT_ID dari berkas .env.',
+            ],
+            [
+                'key' => 'google_oauth_client_secret',
+                'value' => '',
+                'type' => 'secret',
+                'label' => 'Google OAuth Client Secret (Opsional)',
+                'description' => 'Kosongkan jika tidak diubah atau ingin memakai GOOGLE_CLIENT_SECRET dari .env.',
+            ],
+            [
+                'key' => 'google_oauth_redirect_uri',
+                'value' => '',
+                'type' => 'text',
+                'label' => 'Google OAuth Redirect URI (Opsional)',
+                'description' => 'Kosongkan untuk menggunakan GOOGLE_REDIRECT_URI dari berkas .env.',
+            ],
+            [
+                'key' => 'whatsapp_enabled',
+                'value' => '1',
+                'type' => 'boolean',
+                'label' => 'Aktifkan Notifikasi Bot WhatsApp',
+                'description' => 'Mengirim notifikasi pengajuan dan persetujuan CA/Top-Up ke WhatsApp Atasan, Direktur, dan Karyawan.',
+            ],
+            [
+                'key' => 'whatsapp_api_url',
+                'value' => 'http://127.0.0.1:3001/send',
+                'type' => 'text',
+                'label' => 'URL Endpoint Bot WhatsApp',
+                'description' => 'Alamat API bot WhatsApp lokal (default: http://127.0.0.1:3001/send).',
+            ],
+            [
+                'key' => 'whatsapp_api_token',
+                'value' => '',
+                'type' => 'secret',
+                'label' => 'Token API Bot WhatsApp (Opsional)',
+                'description' => 'Kosongkan jika bot lokal berjalan tanpa WA_BOT_TOKEN.',
+            ],
+        ];
+
+        foreach ($defaultSettings as $setting) {
+            SystemSetting::firstOrCreate(['key' => $setting['key']], $setting);
+        }
+
+        // 2. Seed Akun Sistem: Admin IT (Super Admin) & Finance
+        User::firstOrCreate(
+            ['email' => 'admin.it@technodrives.co.id'],
+            [
+                'name' => 'Admin IT',
+                'password' => Hash::make('admin123'),
                 'role' => 'super_admin',
-                'department' => ['IT & Systems', 'Infrastruktur Jaringan'],
-                'avatar' => 'avatars/superadmin.jpg',
-                'phone' => '081234567890',
-                'bank_name' => 'Mandiri',
-                'bank_account_number' => '9988776655',
-                'bank_account_holder' => 'Super Admin IT',
+                'department' => ['IT & Systems'],
                 'is_active' => true,
             ]
         );
 
-        User::updateOrCreate(
+        User::firstOrCreate(
             ['email' => 'finance@technodrives.co.id'],
             [
-                'name' => 'Dewi Lestari',
-                'password' => $commonPassword,
+                'name' => 'Finance & Accounting',
+                'password' => Hash::make('finance123'),
                 'role' => 'finance',
-                'manager_id' => $direktur->id,
-                'department' => ['Finance & Accounting', 'Perpajakan'],
-                'avatar' => 'avatars/dewi.jpg',
-                'phone' => '081399887766',
-                'bank_name' => 'BCA',
-                'bank_account_number' => '5544332211',
-                'bank_account_holder' => 'Dewi Lestari',
+                'department' => ['Finance & Accounting'],
                 'is_active' => true,
             ]
         );
 
-        $atasan = User::updateOrCreate(
-            ['email' => 'atasan@technodrives.co.id'],
-            [
-                'name' => 'Indri Handayani',
-                'password' => $commonPassword,
-                'role' => 'atasan',
-                'manager_id' => $direktur->id,
-                'department' => ['Operasional & Engineering', 'Perencanaan Proyek'],
-                'avatar' => 'avatars/indri.jpg',
-                'phone' => '081288776655',
-                'bank_name' => 'BCA',
-                'bank_account_number' => '3322114455',
-                'bank_account_holder' => 'Indri Handayani',
-                'is_active' => true,
-            ]
-        );
-
-        User::updateOrCreate(
-            ['email' => 'karyawan@technodrives.co.id'],
-            [
-                'name' => 'Ahmad Maulidun',
-                'password' => $commonPassword,
-                'role' => 'karyawan',
-                'manager_id' => $atasan->id,
-                'department' => ['Engineering & Commissioning', 'Instalasi Lapangan'],
-                'avatar' => 'avatars/ahmad.jpg',
-                'phone' => '081577665544',
-                'bank_name' => 'BCA',
-                'bank_account_number' => '7788990011',
-                'bank_account_holder' => 'Ahmad Maulidun',
-                'is_active' => true,
-            ],
-            ['email' => 'hilman@technodrives.co.id'],
-            [
-                'name' => 'Hilman Prasetyo',
-                'password' => $commonPassword,
-                'role' => 'karyawan',
-                'manager_id' => $atasan->id,
-                'department' => ['Engineering & Commissioning', 'Instalasi Lapangan'],
-                'avatar' => 'avatars/hilman.jpg',
-                'phone' => '081577665544',
-                'bank_name' => 'BCA',
-                'bank_account_number' => '7788990011',
-                'bank_account_holder' => 'Hilman Prasetyo',
-                'is_active' => true,
-            ]
-        );
+        // 3. Seed Struktur Karyawan, Atasan, & Direktur PT Technodrives Indonesia
+        $this->call([
+            EmployeeHierarchySeeder::class,
+        ]);
     }
 }

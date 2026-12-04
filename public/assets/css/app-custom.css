@@ -13,17 +13,17 @@
     --td-orange-hover-text: #FF3D00;
     --td-navy: #050A1E;
     --td-navy-2: #161A2B;
-    --td-body: #7A7A7A;
+    --td-body: #52525B;
     --td-surface: #F4F4F4;
     --td-card-border: #E1E1E1;
     --td-input-border: rgba(122, 122, 122, 0.5);
     --td-yellow: #FFC704;
     --td-font-head: "Poppins", sans-serif;
     --td-font-body: "Fira Sans", sans-serif;
-    --td-radius-pill: 30px;
+    --td-radius-btn: 10px;
     --td-radius-card: 15px;
     --td-radius-input: 12px;
-    --td-radius-label: 20px;
+    --td-radius-label: 6px;
     --td-transition: 0.2s ease-out;
 }
 
@@ -90,12 +90,9 @@ button.hover\:underline:hover {
     text-decoration: line-through !important;
 }
 
-/* =========================================================================
-   PT TECHNODRIVES - DESIGN SYSTEM STANDARDIZATION
-   Tombol, Card, Tabel, Form Input, & Badge Status
-   ========================================================================= */
+/* Tombol, card, tabel, form input, dan badge status */
 
-/* Tombol Universal: Pill-shaped (border-radius: 30px / 9999px) */
+/* Tombol Universal: Radius 10px yang konsisten dengan input & kartu */
 .btn:not(.btn-group > .btn):not(.input-group .btn):not(.page-link),
 .btn-brand,
 .btn-primary,
@@ -111,10 +108,9 @@ button.hover\:underline:hover {
 .btn-outline-dark,
 .btn-outline-secondary,
 .btn-outline-brand {
-    border-radius: 30px !important;
+    border-radius: 10px !important;
     font-family: var(--td-font-head);
     font-weight: 600;
-    letter-spacing: 0.3px;
     transition: var(--td-transition);
     cursor: pointer;
 }
@@ -245,15 +241,13 @@ button.hover\:underline:hover {
     font-weight: 700;
     padding: 7px 18px;
     border: 1px solid #2E3087 !important;
-    box-shadow: 0 2px 6px rgba(46, 48, 135, 0.25);
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 }
 .btn-cyan:hover, .btn-verify:hover, .btn-blue:hover {
     background-color: #23256C !important;
     border-color: #23256C !important;
     color: #FFFFFF !important;
-    box-shadow: 0 4px 12px rgba(46, 48, 135, 0.4);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
     transform: translateY(-1px);
 }
 
@@ -274,7 +268,7 @@ button.hover\:underline:hover {
     background-color: #047857 !important;
     border-color: #065F46 !important;
     color: #FFFFFF !important;
-    box-shadow: 0 4px 12px rgba(4, 120, 87, 0.25);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
     transform: translateY(-1px);
 }
 
@@ -303,10 +297,27 @@ button.hover\:underline:hover {
     padding: 6px 14px !important;
     font-size: 12px !important;
     min-height: 32px !important;
-    border-radius: 30px !important;
+    border-radius: 8px !important;
 }
 
-/* Pill Label Seksi */
+@media (max-width: 767.98px) {
+    .btn-brand,
+    .btn-primary,
+    .btn-dark,
+    .btn-secondary,
+    .btn-outline-secondary,
+    .btn-outline-dark,
+    .btn-outline-brand,
+    .btn-success,
+    .btn-cyan,
+    .btn-danger,
+    .btn-sm,
+    .btn-compact {
+        min-height: 44px !important;
+    }
+}
+
+/* Label Seksi */
 .pill-label {
     font-family: var(--td-font-head);
     font-size: 12px;
@@ -314,13 +325,12 @@ button.hover\:underline:hover {
     color: #FF3C00;
     background-color: rgba(255, 60, 0, 0.06);
     border: 1px solid rgba(255, 60, 0, 0.2);
-    border-radius: 20px;
-    padding: 3px 12px;
+    border-radius: 6px;
+    padding: 3px 10px;
     display: inline-flex;
     align-items: center;
     gap: 5px;
     line-height: 18px;
-    letter-spacing: 0.3px;
 }
 
 /* =========================================================================
@@ -380,13 +390,75 @@ button.hover\:underline:hover {
     font-size: 14px;
     color: #0F172A;
     background-color: #FFFFFF;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    transition: border-color 0.12s ease, box-shadow 0.12s ease, background-color 0.12s ease;
     outline: 0;
+}
+.input-brand:hover:not(:disabled),
+.input-commerce:hover:not(:disabled),
+.form-control:hover:not(:disabled),
+.form-select:hover:not(:disabled) {
+    border-color: #94A3B8;
 }
 .input-brand:focus, .input-commerce:focus, .form-control:focus, .form-select:focus {
     border-color: #FF3C00 !important;
     box-shadow: 0 0 0 3px rgba(255, 60, 0, 0.12) !important;
-    outline: 0 !important;
+    outline: none !important;
+}
+
+select.input-brand,
+select.input-commerce,
+.form-select {
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    background-size: 16px 16px;
+    padding-right: 38px !important;
+    text-overflow: ellipsis;
+}
+
+select.input-brand:focus,
+select.input-commerce:focus,
+.form-select:focus {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23FF3C00' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+.dropdown-menu {
+    border-radius: 12px !important;
+    border: 1px solid #E2E8F0 !important;
+    box-shadow: 0 10px 25px -5px rgba(5, 10, 30, 0.1), 0 4px 10px -4px rgba(5, 10, 30, 0.06) !important;
+    animation: dropdown-enter 0.12s cubic-bezier(0.16, 1, 0.3, 1);
+    transform-origin: top right;
+}
+
+@keyframes dropdown-enter {
+    from {
+        opacity: 0;
+        transform: translateY(-4px) scale(0.98);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+button, [role="button"], a[href], select, summary, input[type="checkbox"], input[type="radio"] {
+    cursor: pointer;
+}
+
+button:disabled, [aria-disabled="true"], input:disabled, select:disabled, textarea:disabled {
+    cursor: not-allowed;
+}
+
+a:focus-visible,
+button:focus-visible,
+[role="button"]:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible {
+    outline: 2px solid #FF3C00;
+    outline-offset: 2px;
 }
 textarea.input-brand, textarea.input-commerce, textarea.form-control {
     border-radius: 12px !important;
@@ -395,13 +467,13 @@ textarea.input-brand, textarea.input-commerce, textarea.form-control {
 }
 
 /* =========================================================================
-   BADGE STATUS RESMI PT TECHNODRIVES - PILL RADIUS 20PX
+   BADGE STATUS RESMI PT TECHNODRIVES - RADIUS 6PX
    ========================================================================= */
 .badge-retail {
     font-family: var(--td-font-head), 'Poppins', sans-serif;
     font-size: 11px;
     font-weight: 600;
-    border-radius: 20px !important;
+    border-radius: 6px !important;
     padding: 4px 10px;
     display: inline-flex;
     align-items: center;
@@ -426,15 +498,6 @@ textarea.input-brand, textarea.input-commerce, textarea.form-control {
     background-color: #050A1E !important;
     color: #FFFFFF !important;
     border: 1px solid #1E293B !important;
-}
-.badge-active::before {
-    content: '';
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background-color: #FF3C00;
-    display: inline-block;
-    flex-shrink: 0;
 }
 .badge-need-settlement {
     background-color: #FFF7ED !important;
@@ -616,6 +679,37 @@ thead.table-technodrives-head th {
 
 .app-wrapper {
     min-height: 100vh;
+    min-height: 100dvh;
+    overflow-x: clip;
+    max-width: 100%;
+}
+
+.app-main,
+.app-content,
+.container-fluid {
+    min-width: 0;
+    max-width: 100%;
+}
+
+@media (max-width: 640px) {
+    html, body {
+        overflow-x: clip;
+        max-width: 100%;
+    }
+
+    .app-content-header .breadcrumb {
+        float: none !important;
+        margin-top: 0.25rem;
+    }
+
+    .navbar-nav .dropdown-menu-lg {
+        min-width: 260px !important;
+        max-width: calc(100vw - 24px) !important;
+    }
+
+    .card-commerce {
+        max-width: 100%;
+    }
 }
 
 .app-sidebar {
@@ -647,11 +741,14 @@ thead.table-technodrives-head th {
 }
 
 .app-sidebar .sidebar-brand .brand-image-full {
+    margin-left: 0 !important;
+}
+
+.app-sidebar .sidebar-brand .brand-image-full img {
     height: 28px !important;
     width: auto !important;
     max-width: 175px !important;
     object-fit: contain !important;
-    margin-left: 0 !important;
 }
 
 /* Sidebar collapse responsive switch */
@@ -694,6 +791,12 @@ thead.table-technodrives-head th {
     transition: all 0.15s ease-out;
 }
 
+@media (max-width: 991.98px) {
+    .app-sidebar .sidebar-menu .nav-link {
+        min-height: 44px;
+    }
+}
+
 .app-sidebar .sidebar-menu .nav-link:hover {
     color: #FFFFFF;
     background-color: rgba(255, 255, 255, 0.08);
@@ -702,7 +805,6 @@ thead.table-technodrives-head th {
 .app-sidebar .sidebar-menu .nav-link.active {
     color: #FFFFFF !important;
     background-color: #FF3C00 !important;
-    box-shadow: 0 4px 12px rgba(255, 60, 0, 0.35) !important;
     font-weight: 600;
 }
 
@@ -711,7 +813,7 @@ thead.table-technodrives-head th {
 }
 
 .app-sidebar .sidebar-menu .nav-header {
-    color: #64748B !important;
+    color: #94A3B8 !important;
     font-size: 11px;
     font-weight: 700;
     letter-spacing: 0.5px;
@@ -742,7 +844,6 @@ thead.table-technodrives-head th {
 
 /* AdminLTE Small Box Modern Enhancement */
 .small-box {
-    border-radius: 12px;
     position: relative;
     overflow: hidden;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
@@ -778,7 +879,7 @@ thead.table-technodrives-head th {
     padding: 1.25rem;
 }
 .small-box .inner h3 {
-    font-size: 2rem;
+    font-size: clamp(1.5rem, 4vw, 2rem);
     font-weight: 700;
     margin-bottom: 0.25rem;
 }

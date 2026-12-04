@@ -27,13 +27,14 @@ tailwind.config = {
                     surface: '#E1E1E1',
                     body: '#7A7A7A',
                     bg: '#F4F4F4',
+                    cyan: '#0E7490',
                 }
             },
             fontFamily: {
                 sans: ['"Fira Sans"', 'sans-serif'],
                 head: ['"Poppins"', 'sans-serif'],
                 body: ['"Fira Sans"', 'sans-serif'],
-                mono: ['"Poppins"', 'monospace'], // Currency & technical amounts use bold Poppins
+                mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
             },
             borderRadius: {
                 'sm': '4px',

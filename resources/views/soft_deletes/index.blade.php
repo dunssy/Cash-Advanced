@@ -6,87 +6,56 @@
 @section('content')
 <div class="space-y-4" x-data="{ activeTab: '{{ in_array($tab, ['all', 'cash_advances', 'expenses', 'top_ups'], true) ? $tab : 'all' }}' }">
 
-    <!-- Info Banner -->
-    <div class="bg-[#050A1E] text-white rounded-[15px] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-sm">
-        <div class="flex items-start gap-3">
-            <div class="w-10 h-10 rounded-xl bg-[#FF3C00]/20 border border-[#FF3C00]/40 flex items-center justify-center flex-shrink-0">
-                <i data-lucide="archive" class="w-5 h-5 text-[#FF3C00]"></i>
-            </div>
-            <div>
-                <h2 class="text-sm font-head font-bold text-white mb-0.5">Arsip Data</h2>
-                <p class="text-xs text-slate-300 leading-relaxed mb-0">
-                    Data Cash Advance, transaksi pengeluaran, dan Top-Up yang dihapus dari daftar operasional tetap tersimpan di arsip beserta jejak pelaku dan alasannya, dan bisa dipulihkan kapan saja.
-                </p>
-            </div>
-        </div>
-        <a href="{{ route('cash-advances.index') }}" class="btn-secondary py-2 px-4 text-xs rounded-full whitespace-nowrap self-start sm:self-center">
-            <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+    <!-- Top Navigation -->
+    <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-200">
+        <a href="{{ route('cash-advances.index') }}" class="btn-secondary btn-sm px-3.5 py-1.5 inline-flex items-center gap-1.5 text-xs font-head self-start">
+            <i data-lucide="arrow-left" class="w-4 h-4 text-slate-500"></i>
             <span>Kembali ke Daftar CA</span>
         </a>
     </div>
 
-    <!-- Summary Cards -->
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div class="card-commerce p-4">
-            <span class="block text-xs font-bold uppercase text-slate-500 font-head">Total Diarsipkan</span>
-            <span class="block text-2xl font-mono font-bold text-[#050A1E] mt-1">{{ $counts['total'] }}</span>
-        </div>
-        <div class="card-commerce p-4">
-            <span class="block text-xs font-bold uppercase text-slate-500 font-head">Cash Advance</span>
-            <span class="block text-2xl font-mono font-bold text-[#FF3C00] mt-1">{{ $counts['cash_advances'] }}</span>
-        </div>
-        <div class="card-commerce p-4">
-            <span class="block text-xs font-bold uppercase text-slate-500 font-head">Transaksi Pengeluaran</span>
-            <span class="block text-2xl font-mono font-bold text-slate-800 mt-1">{{ $counts['expenses'] }}</span>
-        </div>
-        <div class="card-commerce p-4">
-            <span class="block text-xs font-bold uppercase text-slate-500 font-head">Pengajuan Top-Up</span>
-            <span class="block text-2xl font-mono font-bold text-slate-800 mt-1">{{ $counts['top_ups'] }}</span>
-        </div>
-    </div>
-
     <!-- Search & Tabs -->
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div class="flex flex-wrap items-center gap-1.5">
+        <div class="flex flex-wrap items-center gap-2">
             <button type="button" @click="activeTab = 'all'"
                 :class="activeTab === 'all' ? 'bg-[#050A1E] text-white' : 'bg-white text-slate-700 border border-slate-300 hover:bg-slate-50'"
-                class="px-3.5 py-1.5 rounded-full text-xs font-head font-bold transition">
+                class="min-h-[44px] sm:min-h-[36px] px-3.5 py-2 rounded-[10px] text-xs font-head font-bold transition">
                 Semua ({{ $counts['total'] }})
             </button>
             <button type="button" @click="activeTab = 'cash_advances'"
                 :class="activeTab === 'cash_advances' ? 'bg-[#050A1E] text-white' : 'bg-white text-slate-700 border border-slate-300 hover:bg-slate-50'"
-                class="px-3.5 py-1.5 rounded-full text-xs font-head font-bold transition">
+                class="min-h-[44px] sm:min-h-[36px] px-3.5 py-2 rounded-[10px] text-xs font-head font-bold transition">
                 Cash Advance ({{ $trashedCashAdvances->count() }})
             </button>
             <button type="button" @click="activeTab = 'expenses'"
                 :class="activeTab === 'expenses' ? 'bg-[#050A1E] text-white' : 'bg-white text-slate-700 border border-slate-300 hover:bg-slate-50'"
-                class="px-3.5 py-1.5 rounded-full text-xs font-head font-bold transition">
+                class="min-h-[44px] sm:min-h-[36px] px-3.5 py-2 rounded-[10px] text-xs font-head font-bold transition">
                 Pengeluaran ({{ $trashedExpenses->count() }})
             </button>
             <button type="button" @click="activeTab = 'top_ups'"
                 :class="activeTab === 'top_ups' ? 'bg-[#050A1E] text-white' : 'bg-white text-slate-700 border border-slate-300 hover:bg-slate-50'"
-                class="px-3.5 py-1.5 rounded-full text-xs font-head font-bold transition">
+                class="min-h-[44px] sm:min-h-[36px] px-3.5 py-2 rounded-[10px] text-xs font-head font-bold transition">
                 Top-Up ({{ $trashedTopUps->count() }})
             </button>
         </div>
 
-        <form action="{{ route('soft-deletes.index') }}" method="GET" class="flex items-center gap-2">
+        <form action="{{ route('soft-deletes.index') }}" method="GET" class="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full md:w-auto">
             <input type="hidden" name="tab" :value="activeTab">
-            <div class="relative">
-                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400 pointer-events-none">
+            <div class="relative flex-1 min-w-0">
+                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-500 pointer-events-none">
                     <i data-lucide="search" class="w-4 h-4"></i>
                 </span>
                 <input type="text" name="search" value="{{ $search }}"
-                    class="pl-9 input-commerce text-xs bg-white border border-slate-300 rounded-[12px]"
+                    class="w-full pl-9 input-commerce text-xs bg-white border border-slate-300 rounded-[12px]"
                     placeholder="Cari nomor CA, keterangan, alasan...">
             </div>
-            <button type="submit" class="btn-dark py-2 px-4 text-xs rounded-full">Cari</button>
             @if($search !== '')
                 <a href="{{ route('soft-deletes.index') }}" class="btn-secondary py-2 px-3.5 text-xs rounded-full">Reset</a>
             @endif
         </form>
     </div>
 
+    <div id="live-search-results" class="space-y-5 transition-opacity duration-150">
     <!-- Section 1: Cash Advances Terhapus -->
     <div x-show="activeTab === 'all' || activeTab === 'cash_advances'" class="card-commerce overflow-hidden">
         <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
@@ -144,7 +113,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="py-8 text-center text-slate-400">Belum ada data Cash Advance di arsip.</td>
+                            <td colspan="6" class="py-8 text-center text-slate-600">Belum ada data Cash Advance di arsip.</td>
                         </tr>
                     @endforelse
                 </tbody>
@@ -214,7 +183,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="py-8 text-center text-slate-400">Belum ada transaksi pengeluaran di arsip.</td>
+                            <td colspan="6" class="py-8 text-center text-slate-600">Belum ada transaksi pengeluaran di arsip.</td>
                         </tr>
                     @endforelse
                 </tbody>
@@ -276,12 +245,13 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="py-8 text-center text-slate-400">Belum ada pengajuan Top-Up di arsip.</td>
+                            <td colspan="6" class="py-8 text-center text-slate-600">Belum ada pengajuan Top-Up di arsip.</td>
                         </tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
+    </div>
     </div>
 
 </div>

@@ -58,17 +58,18 @@
 
     <!-- MAIN HEADER CARD (Design.md: Card commerce rounded 6px, border 1px #DDDDDD) -->
     <div class="card-commerce overflow-hidden">
-        <div class="p-6 sm:p-7">
-            <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-6">
+        <div class="p-4 sm:p-7">
+            <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-5 sm:gap-6">
                 <!-- CA Information -->
-                <div class="space-y-3 max-w-2xl">
-                    <div class="flex items-center space-x-2 flex-wrap gap-2">
-                        <span class="badge-retail bg-[#161A2B] text-white border border-slate-700 font-head font-bold text-xs">
+                <div class="space-y-3 max-w-2xl min-w-0">
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <span class="font-mono font-bold text-xs text-[#050A1E]">
                             {{ $cashAdvance->ca_number }}
                         </span>
                         
                         <!-- Status Badge (6 Status Resmi PT Technodrives) -->
                         <span class="badge-retail text-xs font-bold uppercase tracking-wide
+                            {{ $cashAdvance->status === 'DRAFT' ? 'bg-slate-200 text-slate-800 border-slate-300' : '' }}
                             {{ $cashAdvance->status === 'PENDING_APPROVAL' ? ($cashAdvance->approved_by ? 'bg-sky-50 text-sky-800 border-sky-300' : 'badge-pending-approval') : '' }}
                             {{ $cashAdvance->status === 'REJECTED' ? 'badge-rejected' : '' }}
                             {{ $cashAdvance->status === 'ACTIVE' ? 'badge-active' : '' }}
@@ -76,6 +77,7 @@
                             {{ $cashAdvance->status === 'PENDING_VERIFICATION' ? 'badge-pending-verification' : '' }}
                             {{ $cashAdvance->status === 'CLOSED' ? 'badge-closed' : '' }}
                         ">
+                            @if($cashAdvance->status === 'DRAFT') Draf (Belum Submit) @endif
                             @if($cashAdvance->status === 'PENDING_APPROVAL')
                                 @if($cashAdvance->approved_by)
                                     Disetujui Direktur • Menunggu Bukti Transfer
@@ -93,9 +95,8 @@
                         </span>
 
                         @if($cashAdvance->category)
-                            <span class="badge-retail font-semibold text-xs inline-flex items-center gap-1.5 {{ $cashAdvance->category_badge_classes }}">
-                                <span class="w-2 h-2 rounded-full {{ $cashAdvance->category_dot_class }}"></span>
-                                <span>{{ $cashAdvance->category_label }}</span>
+                            <span class="text-xs font-head font-semibold text-slate-600">
+                                &bull; {{ $cashAdvance->category_label }}
                             </span>
                         @endif
 
@@ -131,32 +132,32 @@
                     @endif
 
                     <!-- User metadata -->
-                    <div class="pt-3 flex flex-wrap items-center gap-4 text-xs text-slate-500 border-t border-slate-100 font-mono">
-                        <div class="flex items-center space-x-1.5 font-sans">
-                            <i data-lucide="user" class="w-3.5 h-3.5 text-slate-400"></i>
+                    <div class="pt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-slate-600 border-t border-slate-100">
+                        <div>
                             <span class="font-bold text-slate-800">{{ $cashAdvance->user->name }}</span>
-                            <span class="text-slate-500">({{ $cashAdvance->user->department ?: 'Staff' }})</span>
+                            <span>({{ $cashAdvance->user->department ?: 'Staff' }})</span>
                         </div>
                         @if($cashAdvance->atasan || $cashAdvance->user->manager)
-                            <div class="flex items-center space-x-1.5 font-sans">
-                                <i data-lucide="user-check" class="w-3.5 h-3.5 text-sky-600"></i>
-                                <span>Atasan: <strong class="text-slate-800">{{ $cashAdvance->atasan->name ?? $cashAdvance->user->manager->name }}</strong></span>
+                            <div>
+                                Atasan: <strong class="text-slate-800">{{ $cashAdvance->atasan->name ?? $cashAdvance->user->manager->name }}</strong>
                             </div>
                         @endif
-                        <div class="flex items-center space-x-1.5">
-                            <i data-lucide="calendar" class="w-3.5 h-3.5 text-slate-400"></i>
-                            <span>Diajukan: {{ $cashAdvance->created_at->format('d/m/Y H:i') }}</span>
+                        <div class="font-mono">
+                            Diajukan: {{ $cashAdvance->created_at->format('d/m/Y H:i') }}
                         </div>
+                        @if($cashAdvance->project_start_date)
+                            <div class="font-mono">
+                                Mulai: <strong class="text-slate-800">{{ $cashAdvance->project_start_date->format('d/m/Y') }}</strong>
+                            </div>
+                        @endif
                         @if($cashAdvance->due_date)
-                            <div class="flex items-center space-x-1.5">
-                                <i data-lucide="calendar-check" class="w-3.5 h-3.5 text-[#FF3C00]"></i>
-                                <span>Target Selesai: <strong class="text-slate-800">{{ $cashAdvance->due_date->format('d/m/Y') }}</strong></span>
+                            <div class="font-mono">
+                                Target Selesai: <strong class="text-slate-800">{{ $cashAdvance->due_date->format('d/m/Y') }}</strong>
                             </div>
                         @endif
                         @if($cashAdvance->disbursed_at)
-                            <div class="flex items-center space-x-1.5">
-                                <i data-lucide="credit-card" class="w-3.5 h-3.5 text-emerald-600"></i>
-                                <span>Ditransfer: {{ $cashAdvance->disbursed_at->format('d/m/Y') }} (Ref: {{ $cashAdvance->disbursement_ref }})</span>
+                            <div class="font-mono">
+                                Ditransfer: {{ $cashAdvance->disbursed_at->format('d/m/Y') }} (Ref: {{ $cashAdvance->disbursement_ref }})
                             </div>
                         @endif
                     </div>
@@ -172,152 +173,130 @@
                         </div>
                     @endif
                 </div>
-
-                <!-- Countdown & Overdue Widget -->
-                <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-center min-w-[240px]">
-                    <span class="text-xs font-bold uppercase tracking-wider text-slate-500 block mb-1">Masa Berlaku CA (Max 2 Bulan)</span>
-                    
-                    @if($cashAdvance->status === 'ACTIVE' || $cashAdvance->status === 'NEED_SETTLEMENT')
-                        @if($cashAdvance->is_overdue)
-                            <div class="badge-retail bg-rose-100 text-rose-800 border-rose-300 font-bold mb-2">
-                                <i data-lucide="alert-octagon" class="w-3.5 h-3.5 text-rose-600"></i>
-                                <span>Lewat Jatuh Tempo</span>
-                            </div>
-                            <div class="text-xs text-rose-600 font-bold">Telah Melewati Batas Waktu</div>
-                        @else
-                            <div class="text-2xl sm:text-3xl font-mono font-bold text-retail-ink tracking-tight">
-                                {{ $cashAdvance->days_remaining }} <span class="text-xs font-sans font-semibold text-slate-500">Hari</span>
-                            </div>
-                            <div class="text-xs font-mono text-slate-500 mt-1">
-                                Due Date: {{ $cashAdvance->due_date ? $cashAdvance->due_date->format('d/m/Y') : '-' }}
-                            </div>
-                        @endif
-                    @elseif($cashAdvance->status === 'CLOSED')
-                        <div class="text-emerald-700 font-bold text-sm flex items-center justify-center space-x-1.5">
-                            <i data-lucide="check-circle-2" class="w-4 h-4"></i>
-                            <span>CLOSED & LUNAS</span>
-                        </div>
-                        <span class="text-xs font-mono text-slate-400 mt-1 block">Ditutup: {{ $cashAdvance->closed_at ? $cashAdvance->closed_at->format('d/m/Y') : '-' }}</span>
-                    @elseif($cashAdvance->status === 'REJECTED')
-                        <div class="text-rose-600 font-bold text-sm">DITOLAK</div>
-                    @else
-                        <div class="text-xs text-slate-500 italic">Hitung mundur aktif setelah dicairkan Finance</div>
-                    @endif
-                </div>
             </div>
 
             <!-- FINANCIAL LEDGER / BUKU SALDO (Prinsip 2 & 3: Saldo dihitung sistem, JetBrains Mono per Design.md) -->
             <div class="mt-6 pt-5 border-t border-slate-100">
                 <div class="flex items-center justify-between mb-3">
-                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center space-x-1.5">
-                        <i data-lucide="calculator" class="w-4 h-4 text-slate-400"></i>
-                        <span>Buku Saldo Proyek (Dihitung Otomatis Oleh Sistem)</span>
+                    <h3 class="text-xs font-bold text-slate-700 font-head">
+                        Ringkasan Saldo
                     </h3>
                 </div>
 
-                <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                     <!-- 4. Sisa Saldo Tersedia (Hero Stat di Mobile) -->
-                    <div class="bg-white p-3.5 sm:p-4 rounded-xl border-2 border-[#FF3C00] shadow-sm col-span-2 sm:col-span-1 sm:order-4">
+                    <div class="bg-white p-3.5 sm:p-4 rounded-xl border-2 border-[#FF3C00] shadow-sm col-span-1 sm:col-span-2 lg:col-span-1 lg:order-4 min-w-0 break-words">
                         <span class="block text-xs font-bold uppercase text-[#FF3C00] font-head">Sisa Saldo Kas Aktif</span>
                         <span class="block text-xl sm:text-lg font-mono font-black text-[#050A1E] mt-0.5">
-                            Rp {{ number_format($cashAdvance->current_balance, 0, ',', '.') }}
+                            Rp {{ \App\Support\Money::format($cashAdvance->current_balance) }}
                         </span>
-                        <span class="text-xs text-slate-500 block mt-0.5 font-head">Wajib Rp 0 untuk CLOSED</span>
                     </div>
 
                     <!-- 1. CA Awal -->
-                    <div class="bg-slate-50 p-3 sm:p-3.5 rounded-xl border border-slate-200 sm:order-1">
+                    <div class="bg-slate-50 p-3 sm:p-3.5 rounded-xl border border-slate-200 lg:order-1 min-w-0 break-words">
                         <span class="block text-xs font-bold uppercase text-slate-500 font-head">CA Disetujui</span>
                         <span class="block text-sm sm:text-base font-mono font-bold text-slate-900 mt-1">
                             Rp {{ number_format($cashAdvance->approved_amount ?: $cashAdvance->requested_amount, 0, ',', '.') }}
                         </span>
-                        <span class="text-xs font-mono text-slate-400 block mt-0.5">Ajuan: Rp {{ number_format($cashAdvance->requested_amount, 0, ',', '.') }}</span>
+                        <span class="text-xs font-mono text-slate-600 block mt-0.5">Ajuan: Rp {{ number_format($cashAdvance->requested_amount, 0, ',', '.') }}</span>
                     </div>
 
                     <!-- 2. Top-Up Cair -->
-                    <div class="bg-slate-50 p-3 sm:p-3.5 rounded-xl border border-slate-200 sm:order-2">
-                        <span class="block text-xs font-bold uppercase text-slate-500 font-head">Top-Up Cair (+)</span>
+                    <div class="bg-slate-50 p-3 sm:p-3.5 rounded-xl border border-slate-200 lg:order-2 min-w-0 break-words">
+                        <span class="block text-xs font-bold uppercase text-slate-500 font-head">Top-Up Cair</span>
                         <span class="block text-sm sm:text-base font-mono font-bold text-emerald-700 mt-1">
-                            +Rp {{ number_format($cashAdvance->disbursed_topups_total, 0, ',', '.') }}
+                            Rp {{ number_format($cashAdvance->disbursed_topups_total, 0, ',', '.') }}
                         </span>
-                        <span class="text-xs font-mono text-slate-400 block mt-0.5">{{ $cashAdvance->topUps()->where('status', 'DISBURSED')->count() }}x top-up cair</span>
+                        <span class="text-xs font-mono text-slate-600 block mt-0.5">{{ $cashAdvance->topUps()->where('status', 'DISBURSED')->count() }}x top-up cair</span>
                     </div>
 
-                    <!-- 3. Pengeluaran Tercatat -->
-                    <div class="bg-slate-50 p-3 sm:p-3.5 rounded-xl border border-slate-200 sm:order-3">
-                        <span class="block text-xs font-bold uppercase text-slate-500 font-head">Pengeluaran Tercatat (-)</span>
+                    <!-- 3. Pengeluaran -->
+                    <div class="bg-slate-50 p-3 sm:p-3.5 rounded-xl border border-slate-200 lg:order-3 min-w-0 break-words">
+                        <span class="block text-xs font-bold uppercase text-slate-500 font-head">Pengeluaran</span>
                         <span class="block text-sm sm:text-base font-mono font-bold text-rose-700 mt-1">
-                            -Rp {{ number_format($cashAdvance->recorded_expenses_total, 0, ',', '.') }}
+                            Rp {{ \App\Support\Money::format($cashAdvance->recorded_expenses_total) }}
                         </span>
-                        <span class="text-xs font-mono text-slate-400 block mt-0.5">Valid: Rp {{ number_format($cashAdvance->valid_expenses_total, 0, ',', '.') }}</span>
+                        <span class="text-xs font-mono text-slate-600 block mt-0.5">Valid: Rp {{ \App\Support\Money::format($cashAdvance->valid_expenses_total) }}</span>
                     </div>
 
                     <!-- 5. Talangan & Hasil Settlement -->
-                    <div class="bg-slate-50 p-3 sm:p-3.5 rounded-xl border border-slate-200 sm:order-5">
+                    <div class="bg-slate-50 p-3 sm:p-3.5 rounded-xl border border-slate-200 lg:order-5 min-w-0 break-words">
                         <span class="block text-xs font-bold uppercase text-slate-500 font-head">Talangan Pribadi</span>
                         <span class="block text-sm sm:text-base font-mono font-bold text-amber-800 mt-1">
-                            Rp {{ number_format($cashAdvance->talangan_total, 0, ',', '.') }}
+                            Rp {{ \App\Support\Money::format($cashAdvance->talangan_total) }}
                         </span>
                         <span class="text-xs font-mono text-slate-600 block mt-0.5">
-                            Settlement: <strong>Rp {{ number_format($cashAdvance->settlement_result, 0, ',', '.') }}</strong>
+                            Settlement: <strong>Rp {{ \App\Support\Money::format($cashAdvance->settlement_result) }}</strong>
                         </span>
                     </div>
                 </div>
 
-                <!-- Settlement Interpretation (Design.md: Clear message) -->
-                <div class="mt-3 text-xs bg-slate-50 p-3 rounded-xl border border-slate-200 flex items-center justify-between flex-wrap gap-2">
-                    <div class="flex items-center space-x-2 text-slate-700">
-                        <i data-lucide="info" class="w-4 h-4 text-[#2E3087] flex-shrink-0"></i>
-                        <span>
-                            <strong>Kondisi Settlement:</strong>
-                            @if($cashAdvance->settlement_result > 0)
-                                Saldo kas tersisa <strong class="font-mono">Rp {{ number_format($cashAdvance->settlement_result, 0, ',', '.') }}</strong>. Karyawan <strong>mentransfer sisa ke rekening kantor</strong> saat proyek selesai.
-                            @elseif($cashAdvance->settlement_result < 0)
-                                Talangan darurat melebihi kas. Perusahaan <strong>mereimburse kekurangan <span class="font-mono">Rp {{ number_format(abs($cashAdvance->settlement_result), 0, ',', '.') }}</span> ke rekening karyawan</strong>.
-                            @else
-                                Saldo impas pas (<span class="font-mono">Rp 0</span>). Langsung ke verifikasi akhir Finance.
-                            @endif
-                        </span>
-                    </div>
+                <!-- Settlement Interpretation -->
+                <div class="mt-3 text-xs text-slate-700 flex items-center gap-2">
+                    <i data-lucide="info" class="w-4 h-4 text-[#2E3087] flex-shrink-0" aria-hidden="true"></i>
+                    <span>
+                        @if($cashAdvance->settlement_result > 0)
+                            Wajib refund <strong class="font-mono">Rp {{ \App\Support\Money::format($cashAdvance->settlement_result) }}</strong> ke rekening kantor setelah proyek selesai.
+                        @elseif($cashAdvance->settlement_result < 0)
+                            Perusahaan mereimburse talangan <strong class="font-mono">Rp {{ number_format(abs($cashAdvance->settlement_result), 0, ',', '.') }}</strong> ke karyawan.
+                        @else
+                            Saldo impas (<span class="font-mono font-semibold">Rp 0</span>).
+                        @endif
+                    </span>
                 </div>
             </div>
         </div>
+
+        @if($cashAdvance->status === 'DRAFT' && $cashAdvance->user_id === auth()->id())
+            <div class="bg-amber-50 px-4 sm:px-6 py-4 border-t border-amber-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div class="flex items-center gap-2 text-amber-900">
+                    <i data-lucide="file-edit" class="w-4 h-4 text-amber-600 flex-shrink-0"></i>
+                    <span class="text-xs font-head font-bold">
+                        Status: Draf (belum diajukan)
+                    </span>
+                </div>
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
+                    <a href="{{ route('cash-advances.edit', $cashAdvance) }}" class="btn-secondary text-xs py-2 px-4 inline-flex items-center justify-center gap-1.5 rounded-full">
+                        <i data-lucide="pencil" class="w-4 h-4 text-slate-600"></i>
+                        <span>Edit Draf &amp; RAB</span>
+                    </a>
+                    <form action="{{ route('cash-advances.submit', $cashAdvance) }}" method="POST" class="inline">
+                        @csrf
+                        <button type="submit" class="btn-brand text-xs py-2 px-5 w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-full shadow-sm">
+                            <i data-lucide="send" class="w-4 h-4"></i>
+                            <span>Submit Pengajuan CA</span>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        @endif
 
         @if(auth()->user()->isKaryawan())
             {{-- Karyawan: TIDAK MENAMPILKAN BAR "AKSI WORKFLOW" --}}
             {{-- Bila status ACTIVE, tampilkan tombol operasional kas pemohon secara bersih dan nyaman --}}
             @if($cashAdvance->status === 'ACTIVE' && $cashAdvance->user_id === auth()->id())
-                <div class="bg-slate-50 px-4 sm:px-6 py-3.5 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                    <div class="flex items-center space-x-2 flex-wrap gap-2">
-                        <span class="text-xs font-head font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-                            <i data-lucide="wallet" class="w-3.5 h-3.5 text-[#FF3C00]"></i>
-                            <span>Aksi Kas Operasional Karyawan:</span>
-                        </span>
-                    </div>
+                <div class="bg-slate-50 px-4 sm:px-6 py-3.5 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-end gap-3">
                     <div class="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2 w-full sm:w-auto">
-                        <a href="{{ route('expenses.create', $cashAdvance) }}" class="btn-brand text-xs py-2 px-4 w-full sm:w-auto inline-flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition rounded-full">
+                        <a href="{{ route('expenses.create', $cashAdvance) }}" class="btn-brand text-xs py-2 px-4 w-full sm:w-auto inline-flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition">
                             <i data-lucide="camera" class="w-4 h-4"></i>
-                            <span>Catat Pengeluaran (Upload Struk)</span>
+                            <span>Catat Struk</span>
                         </a>
 
-                        <button type="button" @click="showTopupModal = true" class="btn-secondary text-xs py-2 px-4 w-full sm:w-auto inline-flex items-center justify-center gap-1.5 active:scale-95 transition rounded-full">
+                        <button type="button" @click="showTopupModal = true" class="btn-secondary text-xs py-2 px-4 w-full sm:w-auto inline-flex items-center justify-center gap-1.5 active:scale-95 transition">
                             <i data-lucide="arrow-up-circle" class="w-4 h-4 text-[#FF3C00]"></i>
-                            <span>Ajukan Top-Up Dana</span>
+                            <span>Ajukan Top-Up</span>
                         </button>
 
-                        <button type="button" @click="showCompleteModal = true" class="btn-dark text-xs py-2 px-4 border border-emerald-500/40 text-emerald-400 hover:bg-emerald-500 hover:text-white transition w-full sm:w-auto inline-flex items-center justify-center gap-1.5 active:scale-95 transition rounded-full">
+                        <button type="button" @click="showCompleteModal = true" class="btn-dark text-xs py-2 px-4 border border-emerald-500/40 text-emerald-400 hover:bg-emerald-500 hover:text-white transition w-full sm:w-auto inline-flex items-center justify-center gap-1.5 active:scale-95 transition">
                             <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
-                            <span>Tandai Proyek Selesai</span>
+                            <span>Selesaikan Proyek</span>
                         </button>
                     </div>
                 </div>
             @endif
         @else
             <!-- WORKFLOW ACTIONS TOOLBAR (Untuk Atasan / Finance / Direktur / Super Admin) -->
-            <div class="bg-[#050A1E] px-4 sm:px-6 py-4 border-t border-[#161A2B] flex flex-col md:flex-row md:items-center md:justify-between gap-3 text-white">
-                <div class="flex items-center space-x-2">
-                    <span class="text-xs font-head font-bold text-slate-300 uppercase tracking-wider">Aksi Workflow:</span>
-                </div>
+            <div class="bg-[#050A1E] px-4 sm:px-6 py-3.5 border-t border-[#161A2B] flex flex-col md:flex-row md:items-center md:justify-end gap-3 text-white">
 
                 <div class="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5 w-full md:w-auto">
                     <!-- 1. PENDING_APPROVAL -->
@@ -347,18 +326,18 @@
                                     <span>Kirim Bukti Transfer (Direktur)</span>
                                 </button>
                             @endif
-                            <span class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-head font-medium">
-                                <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i>
+                            <span class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-head font-medium text-left">
+                                <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400 flex-shrink-0" aria-hidden="true"></i>
                                 <span>Disetujui Direktur ({{ $cashAdvance->approver->name ?? 'Direktur' }}) &bull; Menunggu Bukti Transfer Direktur</span>
                             </span>
                         @elseif($cashAdvance->atasan_approved_by)
-                            <span class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-sky-500/10 border border-sky-500/30 text-sky-300 text-xs font-head font-medium">
-                                <i data-lucide="clock" class="w-4 h-4 text-sky-400"></i>
+                            <span class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-sky-500/10 border border-sky-500/30 text-sky-300 text-xs font-head font-medium text-left">
+                                <i data-lucide="clock" class="w-4 h-4 text-sky-400 flex-shrink-0" aria-hidden="true"></i>
                                 <span>Disetujui Atasan ({{ $cashAdvance->atasanApprover->name ?? 'Atasan' }}) &bull; Menunggu Persetujuan Direktur</span>
                             </span>
                         @else
-                            <span class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-head font-medium">
-                                <i data-lucide="clock" class="w-4 h-4 text-amber-400"></i>
+                            <span class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[6px] bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-head font-medium text-left">
+                                <i data-lucide="clock" class="w-4 h-4 text-amber-400 flex-shrink-0" aria-hidden="true"></i>
                                 <span>Menunggu Persetujuan {{ $cashAdvance->user->isAtasan() || $cashAdvance->user->isFinance() ? 'Direktur' : 'Atasan (' . ($cashAdvance->atasan->name ?? $cashAdvance->user->manager?->name ?? 'Atasan') . ')' }}</span>
                             </span>
                         @endif
@@ -482,7 +461,7 @@
                                 $unverifiedCount = $cashAdvance->expenses->whereIn('verification_status', ['PENDING', 'NEEDS_REVISION'])->count();
                             @endphp
                             @if($unverifiedCount > 0)
-                                <a href="#daftar-pengeluaran" class="btn-dark text-xs py-2 px-3.5 border border-amber-500/40 text-amber-300 hover:bg-amber-500 hover:text-slate-900 transition inline-flex items-center gap-1.5">
+                                <a href="#daftar-pengeluaran-struk" class="btn-dark text-xs py-2 px-3.5 border border-amber-500/40 text-amber-300 hover:bg-amber-500 hover:text-slate-900 transition inline-flex items-center gap-1.5">
                                     <i data-lucide="file-check" class="w-4 h-4 text-amber-400"></i>
                                     <span>{{ $unverifiedCount }} Struk Perlu Verifikasi</span>
                                 </a>
@@ -498,8 +477,8 @@
                                 <span>Upload Bukti Transfer Refund Sisa Dana</span>
                             </button>
                         @else
-                            <span class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-head font-medium">
-                                <i data-lucide="alert-circle" class="w-4 h-4 text-amber-400"></i>
+                            <span class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[6px] bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-head font-medium text-left">
+                                <i data-lucide="alert-circle" class="w-4 h-4 text-amber-400 flex-shrink-0" aria-hidden="true"></i>
                                 <span>Menunggu Karyawan Mentransfer Refund Sisa Kas (Rp {{ number_format($cashAdvance->current_balance, 0, ',', '.') }})</span>
                             </span>
                         @endif
@@ -512,7 +491,7 @@
                         @endphp
                         @if(auth()->user()->canVerifyAndCloseCA($cashAdvance))
                             @if($unverifiedCount > 0)
-                                <a href="#daftar-pengeluaran" class="btn-dark text-xs py-2.5 px-4 border border-amber-500/50 text-amber-300 hover:bg-amber-500 hover:text-slate-900 transition inline-flex items-center gap-1.5">
+                                <a href="#daftar-pengeluaran-struk" class="btn-dark text-xs py-2.5 px-4 border border-amber-500/50 text-amber-300 hover:bg-amber-500 hover:text-slate-900 transition inline-flex items-center gap-1.5">
                                     <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-400"></i>
                                     <span>Verifikasi {{ $unverifiedCount }} Struk Sebelum Tutup CA</span>
                                 </a>
@@ -540,7 +519,7 @@
                     @if($cashAdvance->status === 'CLOSED')
                         <span class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-xs font-head font-bold">
                             <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
-                            <span>Cash Advance Resmi Ditutup (CLOSED) &bull; Lunas</span>
+                            <span>Cash Advance Ditutup (CLOSED) &bull; Lunas</span>
                         </span>
                     @endif
 
@@ -558,44 +537,39 @@
 
     <!-- SETTLEMENT NOTICE BANNER IF NEED_SETTLEMENT -->
     @if($cashAdvance->status === 'NEED_SETTLEMENT')
-        <div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-5 sm:p-6 shadow-sm space-y-4" x-data="{ copied: false }">
-            <div class="flex items-start gap-3.5">
-                <div class="w-11 h-11 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-900 flex items-center justify-center flex-shrink-0 shadow-2xs">
-                    <i data-lucide="receipt-refund" class="w-6 h-6 text-amber-800"></i>
-                </div>
-                <div class="space-y-1.5 flex-grow">
-                    <div class="flex items-center gap-2 flex-wrap">
-                        <h3 class="text-sm sm:text-base font-bold text-amber-950 uppercase tracking-wide">
-                            Kewajiban Pengembalian Sisa Dana (Refund)
-                        </h3>
-                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-200 border border-amber-300 text-amber-900 text-xs font-bold uppercase tracking-wider">
-                            Wajib Settlement Segera
-                        </span>
-                    </div>
+        <div class="bg-amber-50 border border-amber-300 rounded-2xl p-4 sm:p-5 shadow-sm space-y-3" x-data="{ copied: false }">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="space-y-1">
+                    <h3 class="text-sm font-bold text-amber-950">
+                        Pengembalian Sisa Dana (Refund)
+                    </h3>
                     <p class="text-xs sm:text-sm text-amber-900 leading-relaxed">
-                        Proyek telah selesai atau masa aktif telah habis dengan sisa saldo kas sebesar <strong class="font-mono text-amber-950 font-bold bg-amber-200/60 px-1.5 py-0.5 rounded">Rp {{ number_format($cashAdvance->current_balance, 0, ',', '.') }}</strong>. Sesuai aturan tata kelola, Anda wajib mentransfer sisa kas ke rekening kantor dan mengunggah bukti transfer dalam waktu <strong>3 hari kerja</strong>.
+                        Transfer sisa kas <strong class="font-mono text-amber-950">Rp {{ number_format($cashAdvance->current_balance, 0, ',', '.') }}</strong> ke rekening kantor maksimal <strong>3 hari kerja</strong>.
                     </p>
                 </div>
+                @if($cashAdvance->user_id === auth()->id())
+                    <button type="button" @click="showRefundModal = true" class="btn-brand text-xs py-2 px-4 w-full sm:w-auto inline-flex items-center justify-center gap-2 shadow-sm active:scale-95 transition flex-shrink-0 font-bold">
+                        <i data-lucide="upload" class="w-4 h-4"></i>
+                        <span>Upload Bukti Refund</span>
+                    </button>
+                @endif
             </div>
 
             <!-- Rekening Bank Kantor Card -->
-            <div class="p-4 bg-white rounded-xl border border-amber-200 shadow-2xs grid grid-cols-1 sm:grid-cols-3 gap-3.5 text-xs">
-                <div class="space-y-0.5">
-                    <span class="text-slate-400 block text-xs font-bold uppercase tracking-wider">Bank Kantor:</span>
-                    <span class="font-bold text-slate-900 text-sm flex items-center gap-1.5">
-                        <i data-lucide="building-2" class="w-4 h-4 text-blue-600"></i>
-                        <span>{{ \App\Models\SystemSetting::get('company_bank_name', 'Bank Central Asia (BCA)') }}</span>
-                    </span>
+            <div class="p-3.5 bg-white rounded-xl border border-amber-200 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                <div>
+                    <span class="text-slate-600 block text-xs font-semibold">Bank Kantor</span>
+                    <span class="font-bold text-slate-900 text-sm">{{ \App\Models\SystemSetting::get('company_bank_name', 'Bank Central Asia (BCA)') }}</span>
                 </div>
-                <div class="space-y-0.5">
-                    <span class="text-slate-400 block text-xs font-bold uppercase tracking-wider">No. Rekening:</span>
+                <div>
+                    <span class="text-slate-600 block text-xs font-semibold">No. Rekening</span>
                     <div class="flex items-center gap-2">
-                        <span class="font-mono font-bold text-slate-950 text-base sm:text-lg tracking-tight select-all">
+                        <span class="font-mono font-bold text-slate-950 text-base tracking-tight select-all">
                             {{ \App\Models\SystemSetting::get('company_bank_account', '712-888-9900') }}
                         </span>
                         <button type="button" 
                             @click="navigator.clipboard.writeText('{{ preg_replace('/[^0-9]/', '', \App\Models\SystemSetting::get('company_bank_account', '7128889900')) }}'); copied = true; setTimeout(() => copied = false, 2500)"
-                            class="inline-flex items-center gap-1 px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition active:scale-95"
+                            class="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[34px] px-3 py-1.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition active:scale-95"
                             title="Salin Nomor Rekening">
                             <i data-lucide="copy" class="w-3 h-3" x-show="!copied"></i>
                             <i data-lucide="check" class="w-3 h-3 text-emerald-600" x-show="copied" x-cloak></i>
@@ -603,32 +577,13 @@
                         </button>
                     </div>
                 </div>
-                <div class="space-y-0.5">
-                    <span class="text-slate-400 block text-xs font-bold uppercase tracking-wider">Atas Nama:</span>
+                <div>
+                    <span class="text-slate-600 block text-xs font-semibold">Atas Nama</span>
                     <span class="font-bold text-slate-900 text-sm block">
                         {{ \App\Models\SystemSetting::get('company_bank_holder', 'PT TECHNODRIVES INDONESIA') }}
                     </span>
                 </div>
             </div>
-
-            <!-- Direct Upload Refund Action Button for CA Owner -->
-            @if($cashAdvance->user_id === auth()->id())
-                <div class="pt-3 border-t border-amber-200/80 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-                    <div class="flex items-center gap-2 text-xs text-amber-900">
-                        <i data-lucide="info" class="w-4 h-4 text-amber-700 flex-shrink-0"></i>
-                        <span>Sudah melakukan transfer? Klik tombol di samping untuk mengunggah bukti transfer.</span>
-                    </div>
-                    <button type="button" @click="showRefundModal = true" class="btn-brand text-xs sm:text-sm py-2.5 px-5 w-full sm:w-auto inline-flex items-center justify-center gap-2 shadow-md active:scale-95 transition flex-shrink-0 font-bold">
-                        <i data-lucide="upload" class="w-4 h-4"></i>
-                        <span>Upload Bukti Transfer Refund Sisa Dana</span>
-                    </button>
-                </div>
-            @else
-                <div class="pt-3 border-t border-amber-200/80 flex items-center gap-2 text-xs text-amber-900">
-                    <i data-lucide="clock" class="w-4 h-4 text-amber-700 flex-shrink-0"></i>
-                    <span>Menunggu karyawan ({{ $cashAdvance->user->name }}) mentransfer sisa kas dan mengunggah bukti refund.</span>
-                </div>
-            @endif
         </div>
     @endif
 
@@ -640,7 +595,7 @@
                     <i data-lucide="file-check" class="w-5 h-5"></i>
                 </div>
                 <div>
-                    <h4 class="text-xs font-bold text-purple-900 uppercase">Bukti Transfer Refund Sisa Dana Telah Diunggah</h4>
+                    <h4 class="text-xs font-bold text-purple-900">Bukti Refund Diunggah</h4>
                     <p class="text-xs text-purple-800">
                         Nominal Transfer: <strong class="font-mono">Rp {{ number_format($cashAdvance->settlement_refund_amount, 0, ',', '.') }}</strong> | Tanggal: {{ $cashAdvance->settlement_transferred_at ? $cashAdvance->settlement_transferred_at->format('d/m/Y') : '-' }}
                     </p>
@@ -676,7 +631,7 @@
                 ];
             })->values();
         @endphp
-        <div class="border border-slate-300 rounded-xl overflow-hidden bg-white"
+        <div class="card-commerce p-5 sm:p-6 space-y-4"
             @if($canEditRab)
                 x-data="rabAutoSaver({
                     url: @js(route('cash-advances.rab.update', $cashAdvance)),
@@ -687,71 +642,61 @@
                 })"
             @endif
         >
-            <div class="px-4 py-2.5 bg-slate-100 border-b border-slate-300 flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-2">
-                    <i data-lucide="table" class="w-4 h-4 text-[#FF3C00]"></i>
-                    <div>
-                        <h3 class="text-xs font-head font-bold uppercase tracking-wider text-[#050A1E] mb-0">
-                            Rencana Anggaran Biaya (RAB)
-                        </h3>
-                    </div>
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 pb-3">
+                <div>
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-retail-ink flex items-center space-x-2 font-head">
+                        <i data-lucide="table" class="w-4 h-4 text-[#FF3C00]"></i>
+                        <span>Rencana Anggaran Biaya (RAB)</span>
+                    </h3>
                 </div>
                 <div class="flex items-center gap-3">
                     @if($canEditRab)
-                        <span class="badge-retail text-[11px] font-semibold inline-flex items-center gap-1.5"
+                        <span class="text-[11px] font-semibold"
                             :class="{
-                                'bg-amber-50 text-amber-800 border-amber-300': saveState === 'saving',
-                                'bg-emerald-50 text-emerald-700 border-emerald-300': saveState === 'saved',
-                                'bg-rose-50 text-rose-700 border-rose-300': saveState === 'error',
-                                'bg-white text-slate-600 border-slate-300': saveState === 'idle'
-                            }">
-                            <span class="w-2 h-2 rounded-full"
-                                :class="{
-                                    'bg-amber-500 animate-pulse': saveState === 'saving',
-                                    'bg-emerald-500': saveState === 'saved',
-                                    'bg-rose-500': saveState === 'error',
-                                    'bg-slate-400': saveState === 'idle'
-                                }"></span>
-                            <span x-text="saveMessage">Auto-save aktif</span>
-                        </span>
+                                'text-amber-700': saveState === 'saving',
+                                'text-emerald-700': saveState === 'saved',
+                                'text-rose-700': saveState === 'error',
+                                'text-slate-600': saveState === 'idle'
+                            }"
+                            x-text="saveMessage">Auto-save aktif</span>
                     @endif
                 </div>
             </div>
 
             @if($canEditRab)
-                <form action="{{ route('cash-advances.rab.update', $cashAdvance) }}" method="POST">
+                <form action="{{ route('cash-advances.rab.update', $cashAdvance) }}" method="POST" class="space-y-4">
                     @csrf
                     @method('PUT')
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-xs border-collapse">
+                    <div class="overflow-x-auto rounded-[15px] border border-slate-200">
+                        <table class="w-full text-xs text-left table-technodrives">
                             <thead>
-                                <tr class="bg-slate-50 text-slate-700 border-b border-slate-300 font-head uppercase text-[11px]">
-                                    <th class="border-r border-slate-200 py-2 px-2.5 text-center w-10">No</th>
-                                    <th class="border-r border-slate-200 py-2 px-2.5 text-left w-32">Kategori</th>
-                                    <th class="border-r border-slate-200 py-2 px-2.5 text-left min-w-[170px]">Uraian / Nama Item</th>
-                                    <th class="border-r border-slate-200 py-2 px-2.5 text-center w-20">Qty</th>
-                                    <th class="border-r border-slate-200 py-2 px-2.5 text-left w-24">Satuan</th>
-                                    <th class="border-r border-slate-200 py-2 px-2.5 text-right w-32">Harga Satuan (Rp)</th>
-                                    <th class="border-r border-slate-200 py-2 px-2.5 text-right w-32">Jumlah (Rp)</th>
-                                    <th class="border-r border-slate-200 py-2 px-2.5 text-center w-28">Status</th>
-                                    <th class="border-r border-slate-200 py-2 px-2.5 text-left min-w-[180px]">Catatan Baris</th>
-                                    <th class="py-2 px-2 text-center w-12">Hapus</th>
+                                <tr>
+                                    <th class="py-2.5 px-3 text-center w-10">No</th>
+                                    <th class="py-2.5 px-3 w-32">Kategori</th>
+                                    <th class="py-2.5 px-3 min-w-[170px]">Uraian / Nama Item</th>
+                                    <th class="py-2.5 px-3 text-center w-20">Qty</th>
+                                    <th class="py-2.5 px-3 w-24">Satuan</th>
+                                    <th class="py-2.5 px-3 text-right w-32">Harga Satuan (Rp)</th>
+                                    <th class="py-2.5 px-3 text-right w-32">Jumlah (Rp)</th>
+                                    <th class="py-2.5 px-3 text-center w-28">Status</th>
+                                    <th class="py-2.5 px-3 min-w-[180px]">Catatan Baris</th>
+                                    <th class="py-2.5 px-3 text-center w-12">Hapus</th>
                                 </tr>
                             </thead>
-                            <tbody class="divide-y divide-slate-200">
+                            <tbody class="divide-y divide-slate-100">
                                 @foreach($cashAdvance->items as $idx => $item)
-                                    <tr x-show="!rows[{{ $idx }}].deleted" class="hover:bg-slate-50/60" :class="rows[{{ $idx }}].status === 'REJECTED' ? 'bg-rose-50/30 opacity-75' : ''">
-                                        <td class="border-r border-slate-200 py-1.5 px-2 text-center font-mono text-slate-500">{{ $idx + 1 }}</td>
-                                        <td class="border-r border-slate-200 py-1.5 px-2.5 text-slate-700 font-medium">
-                                            {{ $item->category_label }}
+                                    <tr x-show="!rows[{{ $idx }}].deleted" class="hover:bg-slate-50/70 transition" :class="rows[{{ $idx }}].status === 'REJECTED' ? 'bg-rose-50/30 opacity-75' : ''">
+                                        <td class="py-2 px-3 text-center font-mono text-slate-500">{{ $idx + 1 }}</td>
+                                        <td class="py-2 px-3 text-slate-700 font-medium whitespace-nowrap">
+                                            <span class="badge-retail bg-slate-100 text-slate-700 border-slate-300 text-[11px]">{{ $item->category_label }}</span>
                                         </td>
-                                        <td class="border-r border-slate-200 p-1">
+                                        <td class="py-2 px-2">
                                             <input type="hidden" name="items[{{ $idx }}][id]" value="{{ $item->id }}" :disabled="rows[{{ $idx }}].deleted">
                                             <input type="text" name="items[{{ $idx }}][item_name]"
                                                 x-model="rows[{{ $idx }}].item_name"
                                                 @input="scheduleSave()"
                                                 :disabled="rows[{{ $idx }}].deleted"
-                                                required class="w-full border border-slate-200 rounded px-2 py-1 text-xs font-semibold text-slate-900 focus:border-[#FF3C00] focus:outline-none">
+                                                required class="w-full border border-slate-200 rounded px-2 py-1 text-xs font-semibold text-slate-900 focus:border-[#FF3C00] focus:ring-2 focus:ring-[#FF3C00]/25">
                                             @if($item->notes)
                                                 <div class="text-[10px] text-slate-500 italic px-1 mt-0.5">Pemohon: "{{ $item->notes }}"</div>
                                             @endif
@@ -761,92 +706,91 @@
                                                 </div>
                                             @endif
                                         </td>
-                                        <td class="border-r border-slate-200 p-1">
+                                        <td class="py-2 px-1.5">
                                             <input type="number" name="items[{{ $idx }}][quantity]"
                                                 x-model.number="rows[{{ $idx }}].quantity"
                                                 @input="scheduleSave()"
                                                 :disabled="rows[{{ $idx }}].deleted"
-                                                min="0" step="0.01" required class="w-full border border-slate-200 rounded px-2 py-1 text-xs font-mono text-center focus:border-[#FF3C00] focus:outline-none">
+                                                min="0" step="0.01" required class="w-full border border-slate-200 rounded px-2 py-1 text-xs font-mono text-center focus:border-[#FF3C00] focus:ring-2 focus:ring-[#FF3C00]/25">
                                         </td>
-                                        <td class="border-r border-slate-200 p-1">
+                                        <td class="py-2 px-1.5">
                                             <input type="text" name="items[{{ $idx }}][unit]"
                                                 x-model="rows[{{ $idx }}].unit"
                                                 @input="scheduleSave()"
                                                 :disabled="rows[{{ $idx }}].deleted"
-                                                required class="w-full border border-slate-200 rounded px-2 py-1 text-xs focus:border-[#FF3C00] focus:outline-none">
+                                                required class="w-full border border-slate-200 rounded px-2 py-1 text-xs focus:border-[#FF3C00] focus:ring-2 focus:ring-[#FF3C00]/25">
                                         </td>
-                                        <td class="border-r border-slate-200 p-1">
+                                        <td class="py-2 px-1.5">
                                             <input type="number" name="items[{{ $idx }}][unit_price]"
                                                 x-model.number="rows[{{ $idx }}].unit_price"
                                                 @input="scheduleSave()"
                                                 :disabled="rows[{{ $idx }}].deleted"
-                                                min="0" step="1" required class="w-full border border-slate-200 rounded px-2 py-1 text-xs font-mono text-right focus:border-[#FF3C00] focus:outline-none">
+                                                min="0" step="1" required class="w-full border border-slate-200 rounded px-2 py-1 text-xs font-mono text-right focus:border-[#FF3C00] focus:ring-2 focus:ring-[#FF3C00]/25">
                                         </td>
-                                        <td class="border-r border-slate-200 py-1.5 px-2.5 text-right font-mono font-bold text-[#050A1E] whitespace-nowrap bg-slate-50/50"
+                                        <td class="py-2 px-3 text-right font-mono font-bold text-[#050A1E] whitespace-nowrap"
                                             x-text="formatRupiah(rowSubtotal(rows[{{ $idx }}]))">
                                             Rp {{ number_format($item->subtotal, 0, ',', '.') }}
                                         </td>
-                                        <td class="border-r border-slate-200 p-1">
+                                        <td class="py-2 px-1.5">
                                             <select name="items[{{ $idx }}][status]"
                                                 x-model="rows[{{ $idx }}].status"
                                                 @change="saveNow()"
                                                 :disabled="rows[{{ $idx }}].deleted"
-                                                class="w-full border border-slate-200 rounded px-1.5 py-1 text-xs bg-white focus:border-[#FF3C00] focus:outline-none">
+                                                class="w-full border border-slate-200 rounded px-1.5 py-1 text-xs bg-white focus:border-[#FF3C00] focus:ring-2 focus:ring-[#FF3C00]/25">
                                                 <option value="PENDING">PENDING</option>
                                                 <option value="APPROVED">DISETUJUI</option>
                                                 <option value="REJECTED">DITOLAK</option>
                                             </select>
                                         </td>
-                                        <td class="border-r border-slate-200 p-1">
+                                        <td class="py-2 px-1.5">
                                             <input type="text" name="items[{{ $idx }}][reviewer_notes]"
                                                 x-model="rows[{{ $idx }}].reviewer_notes"
                                                 @input="scheduleSave()"
                                                 :disabled="rows[{{ $idx }}].deleted"
-                                                class="w-full border border-slate-200 rounded px-2 py-1 text-xs focus:border-[#FF3C00] focus:outline-none"
+                                                class="w-full border border-slate-200 rounded px-2 py-1 text-xs focus:border-[#FF3C00] focus:ring-2 focus:ring-[#FF3C00]/25"
                                                 placeholder="Catatan baris...">
                                         </td>
-                                        <td class="p-1 text-center">
+                                        <td class="py-2 px-2 text-center">
                                             <button type="button"
                                                 @click="deleteRow({{ $idx }})"
                                                 x-show="activeRowCount > 1"
-                                                class="p-1.5 text-rose-600 hover:bg-rose-50 rounded transition"
-                                                title="Hapus baris RAB">
-                                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                                class="min-w-[44px] min-h-[44px] md:min-w-[36px] md:min-h-[36px] inline-flex items-center justify-center p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg border border-rose-200 transition"
+                                                title="Hapus baris RAB" aria-label="Hapus baris RAB">
+                                                <i data-lucide="trash-2" class="w-3.5 h-3.5" aria-hidden="true"></i>
                                             </button>
                                         </td>
                                     </tr>
                                 @endforeach
                             </tbody>
-                            <tfoot>
-                                <tr class="bg-slate-100 border-t-2 border-slate-300">
-                                    <td colspan="6" class="border-r border-slate-200 py-2 px-3 text-right font-head font-bold text-xs uppercase text-[#050A1E]">
-                                        Total RAB Aktif
+                            <tfoot class="bg-slate-50 font-head font-bold border-t border-slate-200">
+                                <tr>
+                                    <td colspan="6" class="py-2.5 px-3 text-right uppercase text-xs text-slate-600">
+                                        Total RAB Aktif:
                                     </td>
-                                    <td class="border-r border-slate-200 py-2 px-2.5 text-right font-mono font-black text-sm text-[#FF3C00] whitespace-nowrap"
+                                    <td class="py-2.5 px-3 text-right font-mono text-xs text-[#FF3C00] whitespace-nowrap"
                                         x-text="formatRupiah(totalRab)">
                                         Rp {{ number_format($cashAdvance->rab_total, 0, ',', '.') }}
                                     </td>
-                                    <td colspan="3" class="py-2 px-2.5 text-[11px] text-slate-500">Auto-save aktif</td>
+                                    <td colspan="3"></td>
                                 </tr>
                             </tfoot>
                         </table>
                     </div>
 
-                    <!-- Catatan Keseluruhan Atasan / Direktur (Menjelaskan item yang dihapus/diubah) -->
-                    <div class="p-4 bg-slate-50 border-t border-slate-300 space-y-2">
-                        <label class="block text-xs font-head font-bold text-[#050A1E] uppercase tracking-wider">
-                            Catatan Keseluruhan {{ auth()->user()->isAtasan() ? 'Atasan' : 'Direktur' }} (Penjelasan Perubahan / Baris yang Dihapus)
+                    <!-- Catatan Keseluruhan Atasan / Direktur -->
+                    <div class="pt-3 border-t border-slate-200 space-y-2">
+                        <label class="block text-xs font-head font-bold text-[#050A1E]">
+                            Catatan Revisi RAB ({{ auth()->user()->isAtasan() ? 'Atasan' : 'Direktur' }})
                         </label>
                         <textarea name="overall_notes" x-model="overallNotes" @input="scheduleSave()" rows="2"
                             class="w-full input-commerce text-xs bg-white"
-                            placeholder="Jelaskan alasan penyesuaian RAB atau item yang dihapus (misal: Item kertas A4 dihapus karena stok gudang masih tersedia)..."></textarea>
+                            placeholder="Catatan penyesuaian RAB atau item yang dihapus..."></textarea>
                         @if(auth()->user()->isDirektur() && $cashAdvance->atasan_approval_notes)
                             <div class="p-2.5 rounded-lg bg-sky-50 border border-sky-200 text-xs text-sky-900">
                                 <strong>Catatan Atasan ({{ $cashAdvance->atasanApprover->name ?? 'Atasan' }}):</strong> {{ $cashAdvance->atasan_approval_notes }}
                             </div>
                         @endif
-                        <div class="flex items-center justify-between flex-wrap gap-2 pt-1">
-                            <span class="text-[11px] text-slate-500">Setiap perubahan tabel & catatan keseluruhan tersimpan otomatis.</span>
+                        <div class="flex justify-end pt-1">
                             <button type="submit" class="btn-primary text-xs py-1.5 px-4 rounded-md inline-flex items-center gap-1.5">
                                 <i data-lucide="save" class="w-3.5 h-3.5"></i>
                                 <span>Simpan RAB & Catatan</span>
@@ -855,33 +799,78 @@
                     </div>
                 </form>
             @else
-                <div class="overflow-x-auto">
-                    <table class="w-full text-xs border-collapse">
+                <!-- Mobile Card List View (md:hidden) -->
+                <div class="md:hidden divide-y divide-slate-100 rounded-xl border border-slate-200 overflow-hidden">
+                    @foreach($cashAdvance->items as $idx => $item)
+                        <div class="p-4 space-y-2.5 {{ $item->status === 'REJECTED' ? 'opacity-50 bg-rose-50/30' : 'bg-white' }}">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="badge-retail bg-slate-100 text-slate-700 border-slate-300 text-xs">{{ $item->category_label }}</span>
+                                <span class="badge-retail text-[10px] font-bold uppercase
+                                    {{ $item->status === 'APPROVED' ? 'bg-emerald-50 text-emerald-700 border-emerald-300' : '' }}
+                                    {{ $item->status === 'PENDING' ? 'bg-amber-50 text-amber-800 border-amber-300' : '' }}
+                                    {{ $item->status === 'REJECTED' ? 'bg-rose-50 text-rose-700 border-rose-300' : '' }}
+                                ">
+                                    {{ $item->status === 'APPROVED' ? 'DISETUJUI' : ($item->status === 'REJECTED' ? 'DITOLAK' : 'PENDING') }}
+                                </span>
+                            </div>
+
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="min-w-0 flex-1">
+                                    <p class="font-bold text-slate-900 text-sm leading-snug">{{ $item->item_name }}</p>
+                                    <p class="text-xs font-mono text-slate-500 mt-0.5">
+                                        {{ rtrim(rtrim(number_format($item->quantity, 2, ',', '.'), '0'), ',') }} {{ $item->unit }} &times; Rp {{ number_format($item->unit_price, 0, ',', '.') }}
+                                    </p>
+                                    @if($item->notes)
+                                        <p class="text-[11px] text-slate-400 italic mt-0.5">Pemohon: "{{ $item->notes }}"</p>
+                                    @endif
+                                    @if($item->reviewer_notes)
+                                        <p class="text-[11px] text-amber-800 mt-1">Catatan: "{{ $item->reviewer_notes }}"</p>
+                                    @endif
+                                </div>
+                                <div class="text-right flex-shrink-0">
+                                    <span class="font-mono font-bold text-base text-slate-900">
+                                        Rp {{ number_format($item->subtotal, 0, ',', '.') }}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    @endforeach
+                    <div class="p-3.5 bg-slate-50 flex items-center justify-between border-t border-slate-200">
+                        <span class="text-xs font-head font-bold uppercase text-slate-600">Total RAB Aktif</span>
+                        <span class="font-mono font-bold text-sm text-[#FF3C00]">Rp {{ number_format($cashAdvance->rab_total, 0, ',', '.') }}</span>
+                    </div>
+                </div>
+
+                <!-- Desktop Table View (hidden md:block) -->
+                <div class="hidden md:block overflow-x-auto rounded-[15px] border border-slate-200">
+                    <table class="w-full text-xs text-left table-technodrives">
                         <thead>
-                            <tr class="bg-slate-50 text-slate-700 border-b border-slate-300 font-head uppercase text-[11px]">
-                                <th class="border-r border-slate-200 py-2 px-2.5 text-center w-10">No</th>
-                                <th class="border-r border-slate-200 py-2 px-2.5 text-left w-36">Kategori</th>
-                                <th class="border-r border-slate-200 py-2 px-2.5 text-left min-w-[180px]">Uraian / Nama Item</th>
-                                <th class="border-r border-slate-200 py-2 px-2.5 text-center w-20">Qty</th>
-                                <th class="border-r border-slate-200 py-2 px-2.5 text-left w-24">Satuan</th>
-                                <th class="border-r border-slate-200 py-2 px-2.5 text-right w-32">Harga Satuan (Rp)</th>
-                                <th class="border-r border-slate-200 py-2 px-2.5 text-right w-32">Jumlah (Rp)</th>
-                                <th class="border-r border-slate-200 py-2 px-2.5 text-center w-24">Status</th>
-                                <th class="py-2 px-2.5 text-left min-w-[180px]">Catatan Atasan / Direktur</th>
+                            <tr>
+                                <th class="py-2.5 px-3 text-center w-10">No</th>
+                                <th class="py-2.5 px-3 w-36">Kategori</th>
+                                <th class="py-2.5 px-3 min-w-[180px]">Uraian / Nama Item</th>
+                                <th class="py-2.5 px-3 text-center w-20">Qty</th>
+                                <th class="py-2.5 px-3 w-24">Satuan</th>
+                                <th class="py-2.5 px-3 text-right w-32">Harga Satuan (Rp)</th>
+                                <th class="py-2.5 px-3 text-right w-32">Jumlah (Rp)</th>
+                                <th class="py-2.5 px-3 text-center w-24">Status</th>
+                                <th class="py-2.5 px-3 min-w-[180px]">Catatan Atasan / Direktur</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-slate-200">
+                        <tbody class="divide-y divide-slate-100">
                             @foreach($cashAdvance->items as $idx => $item)
-                                <tr class="hover:bg-slate-50/60 {{ $item->status === 'REJECTED' ? 'opacity-50 bg-rose-50/30' : '' }}">
-                                    <td class="border-r border-slate-200 py-2 px-2.5 text-center font-mono text-slate-500">{{ $idx + 1 }}</td>
-                                    <td class="border-r border-slate-200 py-2 px-2.5 text-slate-700">{{ $item->category_label }}</td>
-                                    <td class="border-r border-slate-200 py-2 px-2.5">
-                                        <div class="font-bold text-slate-900">{{ $item->item_name }}</div>
+                                <tr class="hover:bg-slate-50/70 transition {{ $item->status === 'REJECTED' ? 'opacity-50 bg-rose-50/30' : '' }}">
+                                    <td class="py-2.5 px-3 text-center font-mono text-slate-500">{{ $idx + 1 }}</td>
+                                    <td class="py-2.5 px-3 whitespace-nowrap">
+                                        <span class="badge-retail bg-slate-100 text-slate-700 border-slate-300 text-xs">{{ $item->category_label }}</span>
+                                    </td>
+                                    <td class="py-2.5 px-3">
+                                        <div class="font-bold text-slate-800">{{ $item->item_name }}</div>
                                         @if($item->notes)
                                             <div class="text-[11px] text-slate-500 italic">Pemohon: "{{ $item->notes }}"</div>
                                         @endif
                                     </td>
-                                    <td class="border-r border-slate-200 py-2 px-2.5 text-center font-mono">
+                                    <td class="py-2.5 px-3 text-center font-mono">
                                         <span class="font-bold text-slate-900">{{ rtrim(rtrim(number_format($item->quantity, 2, ',', '.'), '0'), ',') }}</span>
                                         @if($item->original_quantity !== null && (float)$item->original_quantity !== (float)$item->quantity)
                                             <span class="block text-[10px] text-slate-400 line-through">
@@ -889,8 +878,8 @@
                                             </span>
                                         @endif
                                     </td>
-                                    <td class="border-r border-slate-200 py-2 px-2.5 text-slate-700">{{ $item->unit }}</td>
-                                    <td class="border-r border-slate-200 py-2 px-2.5 text-right font-mono">
+                                    <td class="py-2.5 px-3 text-slate-700">{{ $item->unit }}</td>
+                                    <td class="py-2.5 px-3 text-right font-mono">
                                         <span>Rp {{ number_format($item->unit_price, 0, ',', '.') }}</span>
                                         @if($item->original_unit_price !== null && (float)$item->original_unit_price !== (float)$item->unit_price)
                                             <span class="block text-[10px] text-slate-400 line-through">
@@ -898,10 +887,10 @@
                                             </span>
                                         @endif
                                     </td>
-                                    <td class="border-r border-slate-200 py-2 px-2.5 text-right font-mono font-bold text-slate-900 bg-slate-50/50">
+                                    <td class="py-2.5 px-3 text-right font-mono font-bold text-retail-ink whitespace-nowrap">
                                         Rp {{ number_format($item->subtotal, 0, ',', '.') }}
                                     </td>
-                                    <td class="border-r border-slate-200 py-2 px-2.5 text-center">
+                                    <td class="py-2.5 px-3 text-center whitespace-nowrap">
                                         <span class="badge-retail text-[10px] font-bold uppercase
                                             {{ $item->status === 'APPROVED' ? 'bg-emerald-50 text-emerald-700 border-emerald-300' : '' }}
                                             {{ $item->status === 'PENDING' ? 'bg-amber-50 text-amber-800 border-amber-300' : '' }}
@@ -910,11 +899,11 @@
                                             {{ $item->status === 'APPROVED' ? 'DISETUJUI' : ($item->status === 'REJECTED' ? 'DITOLAK' : 'PENDING') }}
                                         </span>
                                     </td>
-                                    <td class="py-2 px-2.5">
+                                    <td class="py-2.5 px-3">
                                         @if($item->reviewer_notes)
                                             <span class="text-xs text-slate-700">"{{ $item->reviewer_notes }}"</span>
                                             @if($item->updater)
-                                                <span class="block text-[10px] text-amber-800 font-semibold">&mdash; {{ $item->updater->name }}</span>
+                                                <span class="block text-[10px] text-amber-800 font-semibold">- {{ $item->updater->name }}</span>
                                             @endif
                                         @else
                                             <span class="text-slate-400">-</span>
@@ -923,22 +912,22 @@
                                 </tr>
                             @endforeach
                         </tbody>
-                        <tfoot>
-                            <tr class="bg-slate-100 border-t-2 border-slate-300">
-                                <td colspan="6" class="border-r border-slate-200 py-2 px-3 text-right font-head font-bold text-xs uppercase text-[#050A1E]">
-                                    Total RAB Aktif
+                        <tfoot class="bg-slate-50 font-head font-bold border-t border-slate-200">
+                            <tr>
+                                <td colspan="6" class="py-2.5 px-3 text-right uppercase text-xs text-slate-600">
+                                    Total RAB Aktif:
                                 </td>
-                                <td class="border-r border-slate-200 py-2 px-2.5 text-right font-mono font-black text-sm text-[#FF3C00] whitespace-nowrap">
+                                <td class="py-2.5 px-3 text-right font-mono text-xs text-[#FF3C00] whitespace-nowrap">
                                     Rp {{ number_format($cashAdvance->rab_total, 0, ',', '.') }}
                                 </td>
-                                <td colspan="2" class="py-2 px-2.5 text-[11px] text-slate-500"></td>
+                                <td colspan="2"></td>
                             </tr>
                         </tfoot>
                     </table>
                 </div>
 
                 @if($cashAdvance->atasan_approval_notes || $cashAdvance->approval_notes)
-                    <div class="p-4 bg-slate-50 border-t border-slate-200 space-y-2 text-xs">
+                    <div class="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-2 text-xs">
                         @if($cashAdvance->atasan_approval_notes)
                             <div class="p-2.5 rounded-lg bg-sky-50 border border-sky-200 text-sky-900">
                                 <strong>Catatan Keseluruhan Atasan ({{ $cashAdvance->atasanApprover->name ?? $cashAdvance->atasan->name ?? 'Atasan' }}):</strong>
@@ -959,24 +948,31 @@
 
     <!-- TOP-UP HISTORY / REQUESTS SECTION -->
     @if($cashAdvance->topUps->isNotEmpty() || $cashAdvance->status === 'ACTIVE')
-        <div class="card-commerce p-5 space-y-3">
-            <div class="flex items-center justify-between">
-                <h3 class="text-xs font-bold uppercase tracking-wider text-retail-ink flex items-center space-x-2">
-                    <i data-lucide="arrow-up-circle" class="w-4 h-4 text-retail-orange"></i>
-                    <span>Riwayat Pengajuan Top-Up (Tambah Dana)</span>
-                </h3>
+        <div class="card-commerce p-5 sm:p-6 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 pb-3">
+                <div>
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-retail-ink flex items-center space-x-2 font-head">
+                        <i data-lucide="arrow-up-circle" class="w-4 h-4 text-[#FF3C00]"></i>
+                        <span>Riwayat Top-Up</span>
+                    </h3>
+                </div>
             </div>
 
             @if($cashAdvance->topUps->isEmpty())
-                <p class="text-xs text-slate-400 italic">Belum ada permintaan top-up dana untuk CA ini.</p>
+                <div class="py-10 text-center text-slate-400 text-xs font-body border border-slate-200 rounded-[15px]">
+                    <i data-lucide="arrow-up-circle" class="w-7 h-7 mx-auto text-slate-300 mb-2"></i>
+                    Belum ada permintaan top-up dana untuk CA ini.
+                </div>
             @else
-                <div class="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
+                <!-- Mobile Card List View (md:hidden) -->
+                <div class="md:hidden divide-y divide-slate-100 rounded-xl border border-slate-200 overflow-hidden">
                     @foreach($cashAdvance->topUps as $tu)
-                        <div class="p-3.5 bg-slate-50/50 hover:bg-slate-50 transition flex flex-col md:flex-row md:items-center md:justify-between gap-3 text-xs">
-                            <div class="space-y-1">
-                                <div class="flex items-center space-x-2">
-                                    <span class="font-mono font-bold text-slate-900 text-sm">Rp {{ number_format($tu->amount, 0, ',', '.') }}</span>
-                                    <span class="badge-retail text-xs uppercase
+                        <div class="p-4 space-y-3 bg-white">
+                            <!-- Baris 1: Tanggal & Status -->
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-xs font-mono font-bold text-slate-500">{{ $tu->created_at->format('d/m/Y H:i') }}</span>
+                                <div class="flex items-center gap-1.5 flex-wrap justify-end">
+                                    <span class="badge-retail text-xs uppercase font-bold
                                         {{ $tu->status === 'DISBURSED' ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : '' }}
                                         {{ $tu->status === 'APPROVED' ? 'bg-sky-50 text-sky-800 border-sky-300' : '' }}
                                         {{ $tu->status === 'PENDING_ATASAN' ? 'bg-blue-50 text-blue-800 border-blue-300' : '' }}
@@ -984,73 +980,232 @@
                                         {{ $tu->status === 'PENDING_DIREKTUR' ? 'bg-amber-50 text-amber-900 border-amber-300' : '' }}
                                         {{ $tu->status === 'REJECTED' ? 'bg-rose-50 text-rose-800 border-rose-300' : '' }}
                                     ">
-                                        {{ $tu->status }}
+                                        {{ match($tu->status) {
+                                            'DISBURSED' => 'Dicairkan',
+                                            'APPROVED' => 'Disetujui',
+                                            'PENDING_ATASAN' => 'Menunggu Atasan',
+                                            'PENDING_FINANCE' => 'Menunggu Finance',
+                                            'PENDING_DIREKTUR' => 'Menunggu Direktur',
+                                            'REJECTED' => 'Ditolak',
+                                            default => $tu->status,
+                                        } }}
                                     </span>
                                     @if($tu->requires_direktur_approval)
                                         <span class="badge-retail bg-rose-50 text-rose-700 border-rose-300 text-xs">Wajib Direktur</span>
                                     @endif
                                 </div>
-                                <p class="text-slate-600 leading-relaxed">{{ $tu->reason }}</p>
-                                <span class="text-xs font-mono text-slate-400 block">Diajukan: {{ $tu->created_at->format('d/m/Y H:i') }}</span>
                             </div>
 
-                            <!-- Approval & Action Buttons for Top-Up -->
-                            <div class="flex items-center space-x-2 flex-wrap gap-1.5">
-                                <!-- Stage 1: Atasan -->
-                                @if($tu->status === 'PENDING_ATASAN' && (auth()->user()->isAtasan() || auth()->user()->isDirektur()) && auth()->id() !== $tu->user_id)
-                                    <form action="{{ route('top-ups.approve-atasan', $tu) }}" method="POST" class="inline">
-                                        @csrf
-                                        <button type="submit" class="btn-brand text-xs py-1 px-3">
-                                            Setujui (Atasan)
-                                        </button>
-                                    </form>
-                                    <button type="button" @click="showTopupRejectModal = true; topupRejectId = {{ $tu->id }}; topupRejectAmount = '{{ number_format($tu->amount, 0, ',', '.') }}'" class="btn-dark text-xs py-1 px-2.5 border border-[#FF3C00]/40">
-                                        Tolak
-                                    </button>
-                                @endif
-
-                                <!-- Stage 2: Finance -->
-                                @if($tu->status === 'PENDING_FINANCE' && (auth()->user()->isFinance() || auth()->user()->isDirektur()) && auth()->id() !== $tu->user_id)
-                                    <form action="{{ route('top-ups.approve-finance', $tu) }}" method="POST" class="inline">
-                                        @csrf
-                                        <button type="submit" class="btn-brand text-xs py-1 px-3">
-                                            Setujui (Finance)
-                                        </button>
-                                    </form>
-                                    <button type="button" @click="showTopupRejectModal = true; topupRejectId = {{ $tu->id }}; topupRejectAmount = '{{ number_format($tu->amount, 0, ',', '.') }}'" class="btn-dark text-xs py-1 px-2.5 border border-[#FF3C00]/40">
-                                        Tolak
-                                    </button>
-                                @endif
-
-                                <!-- Stage 3: Direktur -->
-                                @if($tu->status === 'PENDING_DIREKTUR' && auth()->user()->isDirektur() && auth()->id() !== $tu->user_id)
-                                    <form action="{{ route('top-ups.approve-direktur', $tu) }}" method="POST" class="inline">
-                                        @csrf
-                                        <button type="submit" class="btn-brand text-xs py-1 px-3">
-                                            Setujui (Direktur)
-                                        </button>
-                                    </form>
-                                    <button type="button" @click="showTopupRejectModal = true; topupRejectId = {{ $tu->id }}; topupRejectAmount = '{{ number_format($tu->amount, 0, ',', '.') }}'" class="btn-dark text-xs py-1 px-2.5 border border-[#FF3C00]/40">
-                                        Tolak
-                                    </button>
-                                @endif
-
-                                <!-- Disburse Top-Up: Finance -->
-                                @if($tu->status === 'APPROVED' && (auth()->user()->isFinance() || auth()->user()->isDirektur()))
-                                    <button type="button" @click="showTopupDisburseModal = true; topupDisburseId = {{ $tu->id }}; topupDisburseAmount = '{{ number_format($tu->amount, 0, ',', '.') }}'" class="btn-brand text-xs py-1 px-3 whitespace-nowrap">
-                                        Cairkan Dana Top-Up
-                                    </button>
-                                @endif
-
-                                <!-- Soft Delete Top-Up -->
-                                @if($tu->canBeSoftDeletedBy(auth()->user()))
-                                    <button type="button" @click="showDeleteTopupModal = true; deleteTopupId = {{ $tu->id }}; deleteTopupAmount = '{{ number_format($tu->amount, 0, ',', '.') }}'" class="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg border border-rose-200 transition" title="Hapus Pengajuan Top-Up">
-                                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                                    </button>
-                                @endif
+                            <!-- Baris 2: Alasan, Rincian & Nominal -->
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="min-w-0 flex-1 space-y-1.5">
+                                    <p class="font-bold text-slate-900 text-sm leading-snug">{{ $tu->reason }}</p>
+                                    @if(!empty($tu->rab_items) && is_array($tu->rab_items))
+                                        <div class="space-y-1 pt-1">
+                                            @foreach($tu->rab_items as $tuItem)
+                                                <div class="text-xs text-slate-600 flex items-center justify-between gap-2 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-100">
+                                                    <span class="truncate">{{ $tuItem['item_name'] ?? '-' }} ({{ rtrim(rtrim(number_format((float)($tuItem['quantity'] ?? 0), 2, ',', '.'), '0'), ',') }} {{ $tuItem['unit'] ?? '' }})</span>
+                                                    <span class="font-mono font-semibold text-slate-800 whitespace-nowrap">Rp {{ number_format((float)($tuItem['subtotal'] ?? 0), 0, ',', '.') }}</span>
+                                                </div>
+                                            @endforeach
+                                        </div>
+                                    @endif
+                                </div>
+                                <div class="text-right flex-shrink-0">
+                                    <span class="font-mono font-bold text-base text-slate-900">
+                                        Rp {{ number_format($tu->amount, 0, ',', '.') }}
+                                    </span>
+                                </div>
                             </div>
+
+                            <!-- Baris 3: Tombol Aksi -->
+                            @php
+                                $canDirApproveTopup = auth()->user()->isDirektur() && in_array($tu->status, ['PENDING_ATASAN', 'PENDING_FINANCE', 'PENDING_DIREKTUR'], true) && auth()->id() !== $tu->user_id;
+                                $canAtasanApproveTopup = auth()->user()->isAtasan() && !auth()->user()->isDirektur() && $tu->status === 'PENDING_ATASAN' && auth()->id() !== $tu->user_id && $tu->user && $tu->user->hasManager(auth()->id());
+                                $canFinanceApproveTopup = auth()->user()->isFinance() && !auth()->user()->isDirektur() && $tu->status === 'PENDING_FINANCE' && auth()->id() !== $tu->user_id;
+                                $canDisburseTopup = $tu->status === 'APPROVED' && (auth()->user()->isFinance() || auth()->user()->isDirektur());
+                                $hasTopupAction = $canDirApproveTopup || $canAtasanApproveTopup || $canFinanceApproveTopup || $canDisburseTopup || $tu->canBeSoftDeletedBy(auth()->user());
+                            @endphp
+                            @if($hasTopupAction)
+                                <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 flex-wrap">
+                                    @if($canDirApproveTopup)
+                                        <form action="{{ route('top-ups.approve-direktur', $tu) }}" method="POST" class="inline">
+                                            @csrf
+                                            <button type="submit" class="btn-brand min-h-[44px] text-xs py-2 px-3">Setujui (Direktur)</button>
+                                        </form>
+                                        <button type="button" @click="showTopupRejectModal = true; topupRejectId = {{ $tu->id }}; topupRejectAmount = '{{ number_format($tu->amount, 0, ',', '.') }}'" class="btn-dark min-h-[44px] text-xs py-2 px-3 border border-[#FF3C00]/40">Tolak</button>
+                                    @endif
+                                    @if($canAtasanApproveTopup)
+                                        <form action="{{ route('top-ups.approve-atasan', $tu) }}" method="POST" class="inline">
+                                            @csrf
+                                            <button type="submit" class="btn-brand min-h-[44px] text-xs py-2 px-3">Setujui (Atasan)</button>
+                                        </form>
+                                        <button type="button" @click="showTopupRejectModal = true; topupRejectId = {{ $tu->id }}; topupRejectAmount = '{{ number_format($tu->amount, 0, ',', '.') }}'" class="btn-dark min-h-[44px] text-xs py-2 px-3 border border-[#FF3C00]/40">Tolak</button>
+                                    @endif
+                                    @if($canFinanceApproveTopup)
+                                        <form action="{{ route('top-ups.approve-finance', $tu) }}" method="POST" class="inline">
+                                            @csrf
+                                            <button type="submit" class="btn-brand min-h-[44px] text-xs py-2 px-3">Setujui (Finance)</button>
+                                        </form>
+                                        <button type="button" @click="showTopupRejectModal = true; topupRejectId = {{ $tu->id }}; topupRejectAmount = '{{ number_format($tu->amount, 0, ',', '.') }}'" class="btn-dark min-h-[44px] text-xs py-2 px-3 border border-[#FF3C00]/40">Tolak</button>
+                                    @endif
+                                    @if($canDisburseTopup)
+                                        <button type="button" @click="showTopupDisburseModal = true; topupDisburseId = {{ $tu->id }}; topupDisburseAmount = '{{ number_format($tu->amount, 0, ',', '.') }}'" class="btn-brand min-h-[44px] text-xs py-2 px-3 whitespace-nowrap">Cairkan Dana Top-Up</button>
+                                    @endif
+                                    @if($tu->canBeSoftDeletedBy(auth()->user()))
+                                        <button type="button" @click="showDeleteTopupModal = true; deleteTopupId = {{ $tu->id }}; deleteTopupAmount = '{{ number_format($tu->amount, 0, ',', '.') }}'" class="min-w-[44px] min-h-[44px] inline-flex items-center justify-center p-2 text-rose-600 hover:bg-rose-50 rounded-lg border border-rose-200 transition" title="Hapus Pengajuan Top-Up" aria-label="Hapus Pengajuan Top-Up">
+                                            <i data-lucide="trash-2" class="w-4 h-4" aria-hidden="true"></i>
+                                        </button>
+                                    @endif
+                                </div>
+                            @endif
                         </div>
                     @endforeach
+                </div>
+
+                @php
+                    $hasAnyTopupAction = $cashAdvance->topUps->contains(function ($tu) {
+                        $canDir = auth()->user()->isDirektur() && in_array($tu->status, ['PENDING_ATASAN', 'PENDING_FINANCE', 'PENDING_DIREKTUR'], true) && auth()->id() !== $tu->user_id;
+                        $canAtasan = auth()->user()->isAtasan() && !auth()->user()->isDirektur() && $tu->status === 'PENDING_ATASAN' && auth()->id() !== $tu->user_id && $tu->user && $tu->user->hasManager(auth()->id());
+                        $canFinance = auth()->user()->isFinance() && !auth()->user()->isDirektur() && $tu->status === 'PENDING_FINANCE' && auth()->id() !== $tu->user_id;
+                        $canDisburse = $tu->status === 'APPROVED' && (auth()->user()->isFinance() || auth()->user()->isDirektur());
+                        return $canDir || $canAtasan || $canFinance || $canDisburse || $tu->canBeSoftDeletedBy(auth()->user());
+                    });
+                @endphp
+
+                <!-- Desktop Table View (hidden md:block) -->
+                <div class="hidden md:block overflow-x-auto rounded-[15px] border border-slate-200">
+                    <table class="w-full text-xs text-left table-technodrives">
+                        <thead>
+                            <tr>
+                                <th class="py-2.5 px-3">Tanggal</th>
+                                <th class="py-2.5 px-3">Alasan & Rincian Kebutuhan</th>
+                                <th class="py-2.5 px-3 text-right">Nominal</th>
+                                <th class="py-2.5 px-3 text-center">Status</th>
+                                @if($hasAnyTopupAction)
+                                    <th class="py-2.5 px-3 text-center">Aksi</th>
+                                @endif
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            @foreach($cashAdvance->topUps as $tu)
+                                <tr class="hover:bg-slate-50/70 transition">
+                                    <!-- Tanggal -->
+                                    <td class="py-2.5 px-3 whitespace-nowrap align-top">
+                                        <span class="font-mono font-bold text-slate-900 block">{{ $tu->created_at->format('d/m/Y') }}</span>
+                                        <span class="text-[11px] font-mono text-slate-400">{{ $tu->created_at->format('H:i') }}</span>
+                                    </td>
+
+                                    <!-- Alasan & Rincian Kebutuhan -->
+                                    <td class="py-2.5 px-3 max-w-md align-top">
+                                        <div class="font-bold text-slate-800">{{ $tu->reason }}</div>
+                                        @if(!empty($tu->rab_items) && is_array($tu->rab_items))
+                                            <div class="mt-1.5 space-y-1">
+                                                @foreach($tu->rab_items as $tuItem)
+                                                    <div class="text-[11px] text-slate-600 flex items-center justify-between gap-3 py-0.5">
+                                                        <span class="font-medium text-slate-700">
+                                                            {{ $tuItem['item_name'] ?? '-' }}
+                                                            <span class="text-slate-400 font-mono">({{ rtrim(rtrim(number_format((float)($tuItem['quantity'] ?? 0), 2, ',', '.'), '0'), ',') }} {{ $tuItem['unit'] ?? '' }} &times; Rp {{ number_format((float)($tuItem['unit_price'] ?? 0), 0, ',', '.') }})</span>
+                                                        </span>
+                                                        <span class="font-mono font-bold text-slate-800 whitespace-nowrap">Rp {{ number_format((float)($tuItem['subtotal'] ?? 0), 0, ',', '.') }}</span>
+                                                    </div>
+                                                @endforeach
+                                            </div>
+                                        @endif
+                                    </td>
+
+                                    <!-- Nominal -->
+                                    <td class="py-2.5 px-3 text-right whitespace-nowrap align-top">
+                                        <span class="font-mono font-bold text-xs text-retail-ink">
+                                            Rp {{ number_format($tu->amount, 0, ',', '.') }}
+                                        </span>
+                                    </td>
+
+                                    <!-- Status -->
+                                    <td class="py-2.5 px-3 text-center whitespace-nowrap align-top">
+                                        <div class="flex flex-col items-center gap-1">
+                                            <span class="badge-retail text-xs uppercase font-bold
+                                                {{ $tu->status === 'DISBURSED' ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : '' }}
+                                                {{ $tu->status === 'APPROVED' ? 'bg-sky-50 text-sky-800 border-sky-300' : '' }}
+                                                {{ $tu->status === 'PENDING_ATASAN' ? 'bg-blue-50 text-blue-800 border-blue-300' : '' }}
+                                                {{ $tu->status === 'PENDING_FINANCE' ? 'bg-purple-50 text-purple-800 border-purple-300' : '' }}
+                                                {{ $tu->status === 'PENDING_DIREKTUR' ? 'bg-amber-50 text-amber-900 border-amber-300' : '' }}
+                                                {{ $tu->status === 'REJECTED' ? 'bg-rose-50 text-rose-800 border-rose-300' : '' }}
+                                            ">
+                                                {{ match($tu->status) {
+                                            'DISBURSED' => 'Dicairkan',
+                                            'APPROVED' => 'Disetujui',
+                                            'PENDING_ATASAN' => 'Menunggu Atasan',
+                                            'PENDING_FINANCE' => 'Menunggu Finance',
+                                            'PENDING_DIREKTUR' => 'Menunggu Direktur',
+                                            'REJECTED' => 'Ditolak',
+                                            default => $tu->status,
+                                        } }}
+                                            </span>
+                                            @if($tu->requires_direktur_approval)
+                                                <span class="badge-retail bg-rose-50 text-rose-700 border-rose-300 text-[11px]">Wajib Direktur</span>
+                                            @endif
+                                        </div>
+                                    </td>
+
+                                    @if($hasAnyTopupAction)
+                                    <!-- Aksi -->
+                                    <td class="py-2.5 px-3 text-center whitespace-nowrap align-top">
+                                        @php
+                                            $canDirApproveTopupRow = auth()->user()->isDirektur() && in_array($tu->status, ['PENDING_ATASAN', 'PENDING_FINANCE', 'PENDING_DIREKTUR'], true) && auth()->id() !== $tu->user_id;
+                                            $canAtasanApproveTopupRow = auth()->user()->isAtasan() && !auth()->user()->isDirektur() && $tu->status === 'PENDING_ATASAN' && auth()->id() !== $tu->user_id && $tu->user && $tu->user->hasManager(auth()->id());
+                                            $canFinanceApproveTopupRow = auth()->user()->isFinance() && !auth()->user()->isDirektur() && $tu->status === 'PENDING_FINANCE' && auth()->id() !== $tu->user_id;
+                                        @endphp
+                                        <div class="flex items-center justify-center space-x-1.5">
+                                            @if($canDirApproveTopupRow)
+                                                <form action="{{ route('top-ups.approve-direktur', $tu) }}" method="POST" class="inline">
+                                                    @csrf
+                                                    <button type="submit" class="btn-brand text-xs py-1 px-3">Setujui (Direktur)</button>
+                                                </form>
+                                                <button type="button" @click="showTopupRejectModal = true; topupRejectId = {{ $tu->id }}; topupRejectAmount = '{{ number_format($tu->amount, 0, ',', '.') }}'" class="btn-dark text-xs py-1 px-2.5 border border-[#FF3C00]/40">Tolak</button>
+                                            @endif
+
+                                            @if($canAtasanApproveTopupRow)
+                                                <form action="{{ route('top-ups.approve-atasan', $tu) }}" method="POST" class="inline">
+                                                    @csrf
+                                                    <button type="submit" class="btn-brand text-xs py-1 px-3">Setujui (Atasan)</button>
+                                                </form>
+                                                <button type="button" @click="showTopupRejectModal = true; topupRejectId = {{ $tu->id }}; topupRejectAmount = '{{ number_format($tu->amount, 0, ',', '.') }}'" class="btn-dark text-xs py-1 px-2.5 border border-[#FF3C00]/40">Tolak</button>
+                                            @endif
+
+                                            @if($canFinanceApproveTopupRow)
+                                                <form action="{{ route('top-ups.approve-finance', $tu) }}" method="POST" class="inline">
+                                                    @csrf
+                                                    <button type="submit" class="btn-brand text-xs py-1 px-3">Setujui (Finance)</button>
+                                                </form>
+                                                <button type="button" @click="showTopupRejectModal = true; topupRejectId = {{ $tu->id }}; topupRejectAmount = '{{ number_format($tu->amount, 0, ',', '.') }}'" class="btn-dark text-xs py-1 px-2.5 border border-[#FF3C00]/40">Tolak</button>
+                                            @endif
+
+                                            @if($tu->status === 'APPROVED' && (auth()->user()->isFinance() || auth()->user()->isDirektur()))
+                                                <button type="button" @click="showTopupDisburseModal = true; topupDisburseId = {{ $tu->id }}; topupDisburseAmount = '{{ number_format($tu->amount, 0, ',', '.') }}'" class="btn-brand text-xs py-1 px-3 whitespace-nowrap">Cairkan Dana Top-Up</button>
+                                            @endif
+
+                                            @if($tu->canBeSoftDeletedBy(auth()->user()))
+                                                <button type="button" @click="showDeleteTopupModal = true; deleteTopupId = {{ $tu->id }}; deleteTopupAmount = '{{ number_format($tu->amount, 0, ',', '.') }}'" class="min-w-[44px] min-h-[44px] md:min-w-[36px] md:min-h-[36px] inline-flex items-center justify-center p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg border border-rose-200 transition" title="Hapus Pengajuan Top-Up" aria-label="Hapus Pengajuan Top-Up">
+                                                    <i data-lucide="trash-2" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                                                </button>
+                                            @endif
+                                        </div>
+                                    </td>
+                                    @endif
+                                </tr>
+                            @endforeach
+                        </tbody>
+                        <tfoot class="bg-slate-50 font-head font-bold border-t border-slate-200">
+                            <tr>
+                                <td colspan="2" class="py-2.5 px-3 text-right uppercase text-xs text-slate-600">Total Top-Up Dicairkan:</td>
+                                <td class="py-2.5 px-3 text-right font-mono text-xs text-[#FF3C00]">
+                                    Rp {{ number_format($cashAdvance->topUps->where('status', 'DISBURSED')->sum('amount'), 0, ',', '.') }}
+                                </td>
+                                <td colspan="{{ $hasAnyTopupAction ? 2 : 1 }}"></td>
+                            </tr>
+                        </tfoot>
+                    </table>
                 </div>
             @endif
         </div>
@@ -1062,7 +1217,7 @@
             <div>
                 <h3 class="text-xs font-bold uppercase tracking-wider text-retail-ink flex items-center space-x-2 font-head">
                     <i data-lucide="receipt" class="w-4 h-4 text-[#FF3C00]"></i>
-                    <span>Daftar Pengeluaran & Verifikasi Struk</span>
+                    <span>Daftar Pengeluaran</span>
                 </h3>
             </div>
         </div>
@@ -1076,15 +1231,8 @@
                         <div>
                             <div class="flex items-center space-x-1.5">
                                 <span class="font-mono font-bold text-xs text-slate-900">{{ $exp->transaction_date->format('d/m/Y') }}</span>
-                                @if($exp->is_late)
-                                    <span class="badge-retail bg-rose-50 text-rose-700 border-rose-300 text-xs py-0.5 px-2 font-bold">
-                                        TERLAMBAT
-                                    </span>
-                                @else
-                                    <span class="text-xs text-emerald-700 font-semibold font-head">&bull; Tepat Waktu</span>
-                                @endif
                             </div>
-                            <span class="inline-block mt-1 text-xs font-head font-medium text-slate-700 bg-slate-100 rounded-md px-2 py-0.5 border border-slate-200">
+                            <span class="block mt-0.5 text-xs font-head text-slate-600">
                                 {{ $exp->category_label }}
                             </span>
                         </div>
@@ -1132,7 +1280,7 @@
                         <!-- Nominal -->
                         <div class="text-right flex-shrink-0">
                             <span class="font-mono font-bold text-base {{ $exp->is_talangan ? 'text-amber-800' : 'text-slate-900' }}">
-                                Rp {{ number_format($exp->amount, 0, ',', '.') }}
+                                Rp {{ \App\Support\Money::format($exp->amount) }}
                             </span>
                             @if($exp->is_talangan)
                                 <span class="block text-xs text-amber-700 font-mono">(Talangan Pribadi)</span>
@@ -1150,22 +1298,22 @@
                                     Tanpa Struk Fisik
                                 </span>
                                 @if($exp->lost_receipt_statement_file)
-                                    <a href="{{ asset('storage/' . $exp->lost_receipt_statement_file) }}" target="_blank" class="text-xs text-[#FF3C00] hover:text-[#e03500] font-bold font-head">
+                                    <a href="{{ asset('storage/' . $exp->lost_receipt_statement_file) }}" target="_blank" class="inline-flex items-center py-2 px-1 text-xs text-[#FF3C00] hover:text-[#e03500] font-bold font-head">
                                         Pernyataan
                                     </a>
                                 @endif
                                 @if(!$exp->lost_receipt_approved_by && (auth()->user()->isAtasan() || auth()->user()->isDirektur()) && auth()->id() !== $exp->user_id)
                                     <form action="{{ route('expenses.approve-lost-receipt', $exp) }}" method="POST" class="inline">
                                         @csrf
-                                        <button type="submit" class="text-xs text-sky-700 hover:text-sky-900 font-bold">
+                                        <button type="submit" class="inline-flex items-center py-2 px-1 text-xs text-sky-700 hover:text-sky-900 font-bold">
                                             Acc Pernyataan
                                         </button>
                                     </form>
                                 @endif
                             @else
-                                <div class="flex items-center space-x-1.5">
+                                <div class="flex items-center gap-2">
                                     @forelse($exp->attachments as $att)
-                                        <a href="{{ $att->url }}" target="_blank" class="h-9 w-9 rounded-lg border border-slate-200 overflow-hidden hover:border-[#FF3C00] transition flex items-center justify-center bg-slate-50 flex-shrink-0" title="{{ $att->file_name }}">
+                                        <a href="{{ $att->url }}" target="_blank" class="h-11 w-11 rounded-lg border border-slate-200 overflow-hidden hover:border-[#FF3C00] transition flex items-center justify-center bg-slate-50 flex-shrink-0" title="{{ $att->file_name }}">
                                             @if(in_array(strtolower($att->file_type), ['jpg', 'jpeg', 'png', 'webp']))
                                                 <img src="{{ $att->url }}" alt="Struk" class="w-full h-full object-cover">
                                             @else
@@ -1179,48 +1327,53 @@
                             @endif
                         </div>
 
-                        <!-- Aksi (Mobile Touch Targets >= 40px) -->
-                        <div class="flex items-center space-x-2">
+                        <!-- Aksi (Mobile Touch Targets >= 44px) -->
+                        <div class="flex items-center gap-2">
                             @if($exp->user_id === auth()->id() && in_array($exp->verification_status, ['PENDING', 'NEEDS_REVISION']) && $cashAdvance->status === 'ACTIVE')
-                                <a href="{{ route('expenses.edit', $exp) }}" class="btn-secondary py-1.5 px-3 text-xs" title="Edit Transaksi">
-                                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                                <a href="{{ route('expenses.edit', $exp) }}" class="btn-secondary min-h-[44px] py-2 px-3 text-xs" title="Edit Transaksi">
+                                    <i data-lucide="pencil" class="w-3.5 h-3.5" aria-hidden="true"></i>
                                     <span>Edit</span>
                                 </a>
                             @endif
 
                             @if(auth()->user()->canVerifyAndCloseCA($cashAdvance) && in_array($exp->verification_status, ['PENDING', 'NEEDS_REVISION']))
-                                <button @click="showVerifyModal = true; verifyExpenseId = {{ $exp->id }}; verifyExpenseDesc = {{ \Illuminate\Support\Js::from($exp->description) }}" 
-                                        class="btn-cyan p-2 rounded-lg shadow-sm inline-flex items-center justify-center"
-                                        title="Verifikasi Transaksi">
-                                    <i data-lucide="check" class="w-4 h-4"></i>
+                                <button type="button" @click="showVerifyModal = true; verifyExpenseId = {{ $exp->id }}; verifyExpenseDesc = {{ \Illuminate\Support\Js::from($exp->description) }}" 
+                                        class="btn-cyan min-w-[44px] min-h-[44px] p-2 rounded-lg shadow-sm inline-flex items-center justify-center"
+                                        title="Verifikasi Transaksi" aria-label="Verifikasi Transaksi">
+                                    <i data-lucide="check" class="w-4 h-4" aria-hidden="true"></i>
                                 </button>
                             @endif
 
                             @if((auth()->user()->isFinance() || auth()->user()->isDirektur()) && $exp->verification_status !== 'VOID')
-                                <button @click="showVoidModal = true; voidExpenseId = {{ $exp->id }}; voidExpenseDesc = {{ \Illuminate\Support\Js::from($exp->description) }}" 
-                                        class="p-2 text-rose-600 hover:bg-rose-50 rounded-lg border border-rose-200 transition" 
-                                        title="VOID Transaksi">
-                                    <i data-lucide="ban" class="w-4 h-4"></i>
-                                </button>
-                            @endif
-
-                            @if($exp->canBeSoftDeletedBy(auth()->user()))
-                                <button type="button" @click="showDeleteExpenseModal = true; deleteExpenseId = {{ $exp->id }}; deleteExpenseDesc = {{ \Illuminate\Support\Js::from($exp->description) }}"
-                                        class="p-2 text-rose-600 hover:bg-rose-50 rounded-lg border border-rose-200 transition"
-                                        title="Hapus Transaksi">
-                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                <button type="button" @click="showVoidModal = true; voidExpenseId = {{ $exp->id }}; voidExpenseDesc = {{ \Illuminate\Support\Js::from($exp->description) }}" 
+                                        class="min-w-[44px] min-h-[44px] p-2 text-rose-600 hover:bg-rose-50 rounded-lg border border-rose-200 transition inline-flex items-center justify-center" 
+                                        title="VOID Transaksi" aria-label="VOID Transaksi">
+                                    <i data-lucide="ban" class="w-4 h-4" aria-hidden="true"></i>
                                 </button>
                             @endif
                         </div>
                     </div>
                 </div>
             @empty
-                <div class="py-10 text-center text-slate-400 text-xs font-body">
+                <div class="py-10 text-center text-slate-600 text-xs font-body">
                     <i data-lucide="receipt" class="w-7 h-7 mx-auto text-slate-300 mb-2"></i>
                     Belum ada pengeluaran tercatat untuk Cash Advance ini.
                 </div>
             @endforelse
         </div>
+
+        @php
+            $hasAnyExpenseAction = $cashAdvance->expenses->contains(function ($exp) use ($cashAdvance) {
+                $canEdit = $exp->user_id === auth()->id()
+                    && in_array($exp->verification_status, ['PENDING', 'NEEDS_REVISION'])
+                    && $cashAdvance->status === 'ACTIVE';
+                $canVerify = auth()->user()->canVerifyAndCloseCA($cashAdvance)
+                    && in_array($exp->verification_status, ['PENDING', 'NEEDS_REVISION']);
+                $canVoid = (auth()->user()->isFinance() || auth()->user()->isDirektur())
+                    && $exp->verification_status !== 'VOID';
+                return $canEdit || $canVerify || $canVoid;
+            });
+        @endphp
 
         <!-- Desktop Table View (hidden md:block) -->
         <div class="hidden md:block overflow-x-auto rounded-[15px] border border-slate-200">
@@ -1232,7 +1385,9 @@
                         <th class="py-2.5 px-3 text-right">Nominal</th>
                         <th class="py-2.5 px-3 text-center">Struk</th>
                         <th class="py-2.5 px-3 text-center">Status Verifikasi</th>
-                        <th class="py-2.5 px-3 text-center">Aksi</th>
+                        @if($hasAnyExpenseAction)
+                            <th class="py-2.5 px-3 text-center">Aksi</th>
+                        @endif
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
@@ -1241,13 +1396,6 @@
                             <!-- Tanggal -->
                             <td class="py-2.5 px-3 whitespace-nowrap">
                                 <span class="font-mono font-bold text-slate-900 block">{{ $exp->transaction_date->format('d/m/Y') }}</span>
-                                @if($exp->is_late)
-                                    <span class="badge-retail bg-rose-50 text-rose-700 border-rose-300 text-xs">
-                                        TERLAMBAT
-                                    </span>
-                                @else
-                                    <span class="text-xs text-emerald-700 font-semibold">Tepat Waktu</span>
-                                @endif
                             </td>
 
                             <!-- Keterangan, Vendor & Kategori -->
@@ -1260,10 +1408,8 @@
                                         <span class="font-mono text-slate-400">({{ $exp->vendor_tax_number }})</span>
                                     @endif
                                 </div>
-                                <div class="mt-1">
-                                    <span class="badge-retail bg-slate-100 text-slate-700 border-slate-300 text-xs">
-                                        {{ $exp->category_label }}
-                                    </span>
+                                <div class="mt-0.5 text-xs text-slate-600">
+                                    {{ $exp->category_label }}
                                 </div>
                                 @if($exp->notes)
                                     <div class="text-xs text-slate-400 italic mt-0.5">"{{ $exp->notes }}"</div>
@@ -1278,7 +1424,7 @@
                             <!-- Nominal -->
                             <td class="py-2.5 px-3 text-right whitespace-nowrap">
                                 <span class="font-mono font-bold text-xs {{ $exp->is_talangan ? 'text-amber-800' : 'text-retail-ink' }}">
-                                    Rp {{ number_format($exp->amount, 0, ',', '.') }}
+                                    Rp {{ \App\Support\Money::format($exp->amount) }}
                                 </span>
                                 @if($exp->is_talangan)
                                     <span class="block text-xs text-amber-700 font-semibold font-mono">(Talangan Pribadi)</span>
@@ -1293,7 +1439,7 @@
                                             Tanpa Struk Fisik
                                         </span>
                                         @if($exp->lost_receipt_statement_file)
-                                            <a href="{{ asset('storage/' . $exp->lost_receipt_statement_file) }}" target="_blank" class="block text-xs text-retail-cyan hover:text-cyan-800 font-semibold">
+                                            <a href="{{ asset('storage/' . $exp->lost_receipt_statement_file) }}" target="_blank" class="block text-xs text-[#050A1E] hover:text-[#FF3C00] font-semibold">
                                                 Lihat Pernyataan
                                             </a>
                                         @endif
@@ -1344,44 +1490,39 @@
                                 @endif
                             </td>
 
+                            @if($hasAnyExpenseAction)
                             <!-- Aksi -->
                             <td class="py-2.5 px-3 text-center whitespace-nowrap">
                                 <div class="flex items-center justify-center space-x-1.5">
                                     <!-- Edit for Karyawan before Valid/Void -->
                                     @if($exp->user_id === auth()->id() && in_array($exp->verification_status, ['PENDING', 'NEEDS_REVISION']) && $cashAdvance->status === 'ACTIVE')
-                                        <a href="{{ route('expenses.edit', $exp) }}" class="p-1.5 text-retail-ink hover:text-retail-orange transition" title="Edit Transaksi">
-                                            <i data-lucide="pencil" class="w-4 h-4"></i>
+                                        <a href="{{ route('expenses.edit', $exp) }}" class="min-w-[44px] min-h-[44px] md:min-w-[36px] md:min-h-[36px] inline-flex items-center justify-center p-1.5 text-retail-ink hover:text-retail-orange transition" title="Edit Transaksi" aria-label="Edit Transaksi">
+                                            <i data-lucide="pencil" class="w-4 h-4" aria-hidden="true"></i>
                                         </a>
                                     @endif
 
                                     <!-- Verifikasi Finance / Direktur -->
                                     @if(auth()->user()->canVerifyAndCloseCA($cashAdvance) && in_array($exp->verification_status, ['PENDING', 'NEEDS_REVISION']))
-                                        <button @click="showVerifyModal = true; verifyExpenseId = {{ $exp->id }}; verifyExpenseDesc = {{ \Illuminate\Support\Js::from($exp->description) }}" 
-                                                class="btn-cyan p-1.5 rounded-lg shadow-sm inline-flex items-center justify-center"
-                                                title="Verifikasi Transaksi">
-                                            <i data-lucide="check" class="w-4 h-4"></i>
+                                        <button type="button" @click="showVerifyModal = true; verifyExpenseId = {{ $exp->id }}; verifyExpenseDesc = {{ \Illuminate\Support\Js::from($exp->description) }}" 
+                                                class="btn-cyan min-w-[44px] min-h-[44px] md:min-w-[36px] md:min-h-[36px] p-1.5 rounded-lg shadow-sm inline-flex items-center justify-center"
+                                                title="Verifikasi Transaksi" aria-label="Verifikasi Transaksi">
+                                            <i data-lucide="check" class="w-4 h-4" aria-hidden="true"></i>
                                         </button>
                                     @endif
 
                                     <!-- Void by Finance -->
                                     @if((auth()->user()->isFinance() || auth()->user()->isDirektur()) && $exp->verification_status !== 'VOID')
-                                        <button @click="showVoidModal = true; voidExpenseId = {{ $exp->id }}; voidExpenseDesc = {{ \Illuminate\Support\Js::from($exp->description) }}" class="p-1.5 text-rose-600 hover:text-rose-800 transition" title="VOID Transaksi">
-                                            <i data-lucide="ban" class="w-4 h-4"></i>
-                                        </button>
-                                    @endif
-
-                                    <!-- Soft Delete Expense -->
-                                    @if($exp->canBeSoftDeletedBy(auth()->user()))
-                                        <button type="button" @click="showDeleteExpenseModal = true; deleteExpenseId = {{ $exp->id }}; deleteExpenseDesc = {{ \Illuminate\Support\Js::from($exp->description) }}" class="p-1.5 text-rose-600 hover:text-rose-800 transition" title="Hapus Transaksi">
-                                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                        <button type="button" @click="showVoidModal = true; voidExpenseId = {{ $exp->id }}; voidExpenseDesc = {{ \Illuminate\Support\Js::from($exp->description) }}" class="min-w-[44px] min-h-[44px] md:min-w-[36px] md:min-h-[36px] inline-flex items-center justify-center p-1.5 text-rose-600 hover:text-rose-800 transition" title="VOID Transaksi" aria-label="VOID Transaksi">
+                                            <i data-lucide="ban" class="w-4 h-4" aria-hidden="true"></i>
                                         </button>
                                     @endif
                                 </div>
                             </td>
+                            @endif
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="py-10 text-center text-slate-400 text-xs">
+                            <td colspan="{{ $hasAnyExpenseAction ? 6 : 5 }}" class="py-10 text-center text-slate-600 text-xs">
                                 <i data-lucide="receipt" class="w-6 h-6 mx-auto text-slate-300 mb-1.5"></i>
                                 Belum ada pengeluaran tercatat untuk Cash Advance ini.
                             </td>
@@ -1390,11 +1531,11 @@
                 </tbody>
                 <tfoot class="bg-slate-50 font-head font-bold border-t border-slate-200">
                     <tr>
-                        <td colspan="3" class="py-2.5 px-3 text-right uppercase text-xs text-slate-600">Total Pengeluaran Struk (Non-Void):</td>
+                        <td colspan="2" class="py-2.5 px-3 text-right uppercase text-xs text-slate-600">Total Pengeluaran:</td>
                         <td class="py-2.5 px-3 text-right font-mono text-xs text-[#FF3C00]">
                             Rp {{ number_format($cashAdvance->expenses->where('verification_status', '!=', 'VOID')->sum('amount'), 0, ',', '.') }}
                         </td>
-                        <td colspan="3"></td>
+                        <td colspan="{{ $hasAnyExpenseAction ? 3 : 2 }}"></td>
                     </tr>
                 </tfoot>
             </table>
@@ -1405,6 +1546,8 @@
 
     <!-- Modal 1: Approve CA (Atasan / Direktur) -->
     <div x-show="showApproveModal" x-cloak 
+        @keydown.escape.window="showApproveModal = false"
+        role="dialog" aria-modal="true"
         x-transition:enter="transition ease-out duration-200"
         x-transition:enter-start="opacity-0"
         x-transition:enter-end="opacity-100"
@@ -1419,7 +1562,7 @@
             x-transition:leave="transition ease-in duration-150 transform"
             x-transition:leave-start="opacity-100 scale-100 translate-y-0"
             x-transition:leave-end="opacity-0 scale-95 translate-y-2"
-            class="card-commerce max-w-md w-full p-6 shadow-2xl">
+            class="card-commerce max-w-md w-full p-4 sm:p-6 max-h-[90dvh] overflow-y-auto shadow-lg">
             <h3 class="text-base font-bold text-retail-ink mb-1">
                 {{ auth()->user()->canApproveAtasanCA($cashAdvance) ? 'Setujui Cash Advance (Tahap 1: Atasan)' : 'Setujui Anggaran CA (Tahap 2: Direktur)' }}
             </h3>
@@ -1434,7 +1577,7 @@
                             Rp {{ number_format($cashAdvance->rab_total, 0, ',', '.') }}
                         </span>
                         <span class="block text-[11px] text-slate-500 mt-1">
-                            Nominal dihitung otomatis dari tabel RAB. Jika ingin mengubah nominal, sesuaikan item pada tabel RAB terlebih dahulu.
+                            Nominal mengikuti total RAB. Ubah item di tabel RAB jika perlu penyesuaian.
                         </span>
                     </div>
                 @else
@@ -1458,6 +1601,8 @@
 
     <!-- Modal 2: Reject CA -->
     <div x-show="showRejectModal" x-cloak 
+        @keydown.escape.window="showRejectModal = false"
+        role="dialog" aria-modal="true"
         x-transition:enter="transition ease-out duration-200"
         x-transition:enter-start="opacity-0"
         x-transition:enter-end="opacity-100"
@@ -1472,7 +1617,7 @@
             x-transition:leave="transition ease-in duration-150 transform"
             x-transition:leave-start="opacity-100 scale-100 translate-y-0"
             x-transition:leave-end="opacity-0 scale-95 translate-y-2"
-            class="card-commerce max-w-md w-full p-6 shadow-2xl">
+            class="card-commerce max-w-md w-full p-4 sm:p-6 max-h-[90dvh] overflow-y-auto shadow-lg">
             <h3 class="text-base font-bold text-rose-700 mb-1">Tolak Cash Advance</h3>
             <p class="text-xs text-slate-500 mb-4">Pengajuan akan dibatalkan dan gembok pemohon dibuka kembali.</p>
 
@@ -1492,6 +1637,8 @@
 
     <!-- Modal 3: Disburse CA (Finance) -->
     <div x-show="showDisburseModal" x-cloak 
+        @keydown.escape.window="showDisburseModal = false"
+        role="dialog" aria-modal="true"
         x-transition:enter="transition ease-out duration-200"
         x-transition:enter-start="opacity-0"
         x-transition:enter-end="opacity-100"
@@ -1506,7 +1653,7 @@
             x-transition:leave="transition ease-in duration-150 transform"
             x-transition:leave-start="opacity-100 scale-100 translate-y-0"
             x-transition:leave-end="opacity-0 scale-95 translate-y-2"
-            class="card-commerce max-w-md w-full p-6 shadow-2xl">
+            class="card-commerce max-w-md w-full p-4 sm:p-6 max-h-[90dvh] overflow-y-auto shadow-lg">
             <h3 class="text-base font-bold text-retail-ink mb-1">Kirim Bukti Transfer Pencairan (Direktur)</h3>
             <p class="text-xs text-slate-500 mb-4">Mencairkan dana sebesar <strong class="font-mono text-retail-ink">Rp {{ number_format($cashAdvance->approved_amount, 0, ',', '.') }}</strong>. Bukti transfer akan dikirimkan ke Karyawan dan Atasannya.</p>
 
@@ -1541,6 +1688,8 @@
 
     <!-- Modal 4: Mark Project Completed -->
     <div x-show="showCompleteModal" x-cloak 
+        @keydown.escape.window="showCompleteModal = false"
+        role="dialog" aria-modal="true"
         x-transition:enter="transition ease-out duration-200"
         x-transition:enter-start="opacity-0"
         x-transition:enter-end="opacity-100"
@@ -1555,14 +1704,14 @@
             x-transition:leave="transition ease-in duration-150 transform"
             x-transition:leave-start="opacity-100 scale-100 translate-y-0"
             x-transition:leave-end="opacity-0 scale-95 translate-y-2"
-            class="card-commerce max-w-md w-full p-6 shadow-2xl">
+            class="card-commerce max-w-md w-full p-4 sm:p-6 max-h-[90dvh] overflow-y-auto shadow-lg">
             <h3 class="text-base font-bold text-retail-ink mb-1">Tandai Proyek Selesai</h3>
             <p class="text-xs text-slate-600 mb-4 leading-relaxed">
-                Apakah seluruh pekerjaan lapangan telah tuntas? Sisa saldo saat ini: <strong class="font-mono">Rp {{ number_format($cashAdvance->current_balance, 0, ',', '.') }}</strong>.
+                Pastikan semua pekerjaan sudah selesai. Sisa saldo saat ini: <strong class="font-mono">Rp {{ number_format($cashAdvance->current_balance, 0, ',', '.') }}</strong>.
                 @if($cashAdvance->current_balance > 0)
-                    Status akan beralih ke <strong>NEED_SETTLEMENT</strong> dan Anda wajib mentransfer sisa uang ke rekening kantor.
+                    Status akan berubah menjadi <strong>NEED_SETTLEMENT</strong> dan sisa kas harus dikembalikan ke rekening kantor.
                 @else
-                    Status akan beralih ke <strong>PENDING_VERIFICATION</strong> untuk verifikasi akhir Finance.
+                    Status akan berubah menjadi <strong>PENDING_VERIFICATION</strong> untuk verifikasi akhir Finance.
                 @endif
             </p>
 
@@ -1581,6 +1730,8 @@
 
     <!-- Modal 5: Submit Refund Proof (Upload Transfer Sisa Dana) -->
     <div x-show="showRefundModal" x-cloak 
+        @keydown.escape.window="showRefundModal = false"
+        role="dialog" aria-modal="true"
         x-transition:enter="transition ease-out duration-200"
         x-transition:enter-start="opacity-0"
         x-transition:enter-end="opacity-100"
@@ -1595,7 +1746,7 @@
             x-transition:leave="transition ease-in duration-150 transform"
             x-transition:leave-start="opacity-100 scale-100 translate-y-0"
             x-transition:leave-end="opacity-0 scale-95 translate-y-2"
-            class="card-commerce max-w-md w-full p-6 shadow-2xl">
+            class="card-commerce max-w-md w-full p-4 sm:p-6 max-h-[90dvh] overflow-y-auto shadow-lg">
             <h3 class="text-base font-bold text-retail-ink mb-1">Upload Bukti Transfer Refund</h3>
             <p class="text-xs text-slate-500 mb-4">Kembalikan sisa saldo ke rekening PT Technodrives Indonesia.</p>
 
@@ -1630,6 +1781,8 @@
 
     <!-- Modal 6: Close CA (CLOSED) -->
     <div x-show="showCloseModal" x-cloak 
+        @keydown.escape.window="showCloseModal = false"
+        role="dialog" aria-modal="true"
         x-transition:enter="transition ease-out duration-200"
         x-transition:enter-start="opacity-0"
         x-transition:enter-end="opacity-100"
@@ -1644,10 +1797,10 @@
             x-transition:leave="transition ease-in duration-150 transform"
             x-transition:leave-start="opacity-100 scale-100 translate-y-0"
             x-transition:leave-end="opacity-0 scale-95 translate-y-2"
-            class="card-commerce max-w-md w-full p-6 shadow-2xl">
+            class="card-commerce max-w-md w-full p-4 sm:p-6 max-h-[90dvh] overflow-y-auto shadow-lg">
             <h3 class="text-base font-bold text-retail-ink mb-1">Tutup Cash Advance (CLOSED)</h3>
             <p class="text-xs text-slate-600 mb-4 leading-relaxed">
-                Tindakan ini akan mengunci seluruh data transaksi secara permanen, menyelesaikan buku saldo proyek, dan <strong>membuka gembok pengajuan</strong> bagi karyawan. Pastikan seluruh struk telah diperiksa dan disetujui.
+                Semua transaksi akan dikunci permanen dan karyawan bisa mengajukan CA baru lagi. Pastikan seluruh struk sudah diperiksa.
             </p>
 
             <form action="{{ route('cash-advances.close', $cashAdvance) }}" method="POST">
@@ -1662,6 +1815,8 @@
 
     <!-- Modal 7: Direktur Override Gembok -->
     <div x-show="showUnlockModal" x-cloak 
+        @keydown.escape.window="showUnlockModal = false"
+        role="dialog" aria-modal="true"
         x-transition:enter="transition ease-out duration-200"
         x-transition:enter-start="opacity-0"
         x-transition:enter-end="opacity-100"
@@ -1676,15 +1831,15 @@
             x-transition:leave="transition ease-in duration-150 transform"
             x-transition:leave-start="opacity-100 scale-100 translate-y-0"
             x-transition:leave-end="opacity-0 scale-95 translate-y-2"
-            class="card-commerce max-w-md w-full p-6 shadow-2xl">
+            class="card-commerce max-w-md w-full p-4 sm:p-6 max-h-[90dvh] overflow-y-auto shadow-lg">
             <h3 class="text-base font-bold text-retail-ink mb-1">Buka Gembok Pengajuan (Pengecualian Direktur)</h3>
-            <p class="text-xs text-slate-500 mb-4">Hanya Direktur yang berhak memberikan izin pengecualian. Alasan akan dicatat permanen di audit log.</p>
+            <p class="text-xs text-slate-500 mb-4">Izin pengecualian hanya dari Direktur dan tercatat di audit log.</p>
 
             <form action="{{ route('cash-advances.unlock-gembok', $cashAdvance) }}" method="POST" class="space-y-4">
                 @csrf
                 <div>
                     <label class="block text-xs font-bold text-retail-ink uppercase mb-1">Alasan Pengecualian Tertulis <span class="text-rose-500">*</span></label>
-                    <textarea name="unlock_reason" rows="3" required minlength="10" class="w-full input-commerce" placeholder="Contoh: Kebutuhan darurat proyek baru PLN sebelum audit proyek sebelumnya selesai."></textarea>
+                    <textarea name="unlock_reason" rows="3" required class="w-full input-commerce" placeholder="Contoh: Kebutuhan darurat proyek baru PLN sebelum audit proyek sebelumnya selesai."></textarea>
                 </div>
                 <div class="flex justify-end space-x-2 pt-2 border-t border-slate-100">
                     <button type="button" @click="showUnlockModal = false" class="btn-secondary py-1.5 px-3 text-xs">Batal</button>
@@ -1696,6 +1851,8 @@
 
     <!-- Modal 8: Request Top-Up -->
     <div x-show="showTopupModal" x-cloak 
+        @keydown.escape.window="showTopupModal = false"
+        role="dialog" aria-modal="true"
         x-transition:enter="transition ease-out duration-200"
         x-transition:enter-start="opacity-0"
         x-transition:enter-end="opacity-100"
@@ -1710,19 +1867,117 @@
             x-transition:leave="transition ease-in duration-150 transform"
             x-transition:leave-start="opacity-100 scale-100 translate-y-0"
             x-transition:leave-end="opacity-0 scale-95 translate-y-2"
-            class="card-commerce max-w-md w-full p-6 shadow-2xl">
-            <h3 class="text-base font-bold text-retail-ink mb-1">Pengajuan Top-Up Dana CA</h3>
-            <p class="text-xs text-slate-500 mb-4">Tambahan dana akan dievaluasi oleh Atasan, Finance (dan Direktur bila nominal besar).</p>
+            class="card-commerce max-w-4xl w-full p-5 sm:p-6 shadow-lg max-h-[90vh] overflow-y-auto"
+            x-data="{
+                rabItems: [{ category: 'material', item_name: '', quantity: 1, unit: 'unit', unit_price: '' }],
+                addRabItem() {
+                    this.rabItems.push({ category: 'material', item_name: '', quantity: 1, unit: 'unit', unit_price: '' });
+                },
+                removeRabItem(idx) {
+                    if (this.rabItems.length > 1) {
+                        this.rabItems.splice(idx, 1);
+                    }
+                },
+                itemSubtotal(item) {
+                    const q = parseFloat(item.quantity) || 0;
+                    const p = parseFloat(item.unit_price) || 0;
+                    return Math.round(q * p * 100) / 100;
+                },
+                get totalRab() {
+                    return this.rabItems.reduce((sum, item) => sum + this.itemSubtotal(item), 0);
+                },
+                formatRp(val) {
+                    return 'Rp ' + Math.round(val || 0).toLocaleString('id-ID');
+                }
+            }">
+            <h3 class="text-base font-bold text-retail-ink mb-1">Pengajuan Top-Up Dana CA (Rincian RAB)</h3>
+            <p class="text-xs text-slate-500 mb-4">Isi rincian kebutuhan RAB tambahan. Tambahan dana akan dievaluasi oleh Atasan dan Finance.</p>
 
             <form action="{{ route('top-ups.store', $cashAdvance) }}" method="POST" class="space-y-4">
                 @csrf
-                <div>
-                    <label class="block text-xs font-bold text-retail-ink uppercase mb-1">Nominal Tambahan (Rp) <span class="text-rose-500">*</span></label>
-                    <input type="number" name="amount" required min="1000" step="1" class="w-full input-commerce font-mono font-bold text-slate-900" placeholder="2000000">
+                <input type="hidden" name="amount" :value="totalRab">
+
+                <div class="space-y-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <label class="block text-xs font-bold text-retail-ink uppercase mb-0">
+                            Rincian RAB Tambahan <span class="text-rose-500">*</span>
+                        </label>
+                        <button type="button" @click="addRabItem()" class="btn-dark btn-sm px-3 py-1.5 text-xs rounded-full">
+                            Tambah Baris Baru
+                        </button>
+                    </div>
+
+                    <div class="border border-slate-200 rounded-xl overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs table-technodrives min-w-[680px]">
+                                <thead>
+                                    <tr>
+                                        <th class="px-2.5 py-2 w-40">Kategori</th>
+                                        <th class="px-2.5 py-2">Nama Kebutuhan</th>
+                                        <th class="px-2.5 py-2 w-20 text-center">Qty</th>
+                                        <th class="px-2.5 py-2 w-24">Satuan</th>
+                                        <th class="px-2.5 py-2 w-36 text-right">Harga Satuan (Rp)</th>
+                                        <th class="px-2.5 py-2 w-32 text-right">Subtotal</th>
+                                        <th class="px-2.5 py-2 w-12 text-center">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100 bg-white">
+                                    <template x-for="(item, idx) in rabItems" :key="idx">
+                                        <tr>
+                                            <td class="px-2.5 py-2 align-top">
+                                                <select :name="'items[' + idx + '][category]'" x-model="item.category" required class="w-full input-commerce text-xs py-1.5">
+                                                    <option value="material">Material &amp; Perlengkapan</option>
+                                                    <option value="transport">Transportasi &amp; Bensin</option>
+                                                    <option value="sewa_alat">Sewa Alat &amp; Kendaraan</option>
+                                                    <option value="konsumsi">Konsumsi &amp; Makan</option>
+                                                    <option value="lainnya">Lain-lain</option>
+                                                </select>
+                                            </td>
+                                            <td class="px-2.5 py-2 align-top">
+                                                <input type="text" :name="'items[' + idx + '][item_name]'" x-model="item.item_name" required
+                                                    class="w-full input-commerce text-xs py-1.5"
+                                                    placeholder="Contoh: Air mineral galon / Kabel NYM">
+                                            </td>
+                                            <td class="px-2.5 py-2 align-top">
+                                                <input type="number" :name="'items[' + idx + '][quantity]'" x-model="item.quantity" required min="0.01" step="any"
+                                                    class="w-full input-commerce text-xs py-1.5 text-center font-mono">
+                                            </td>
+                                            <td class="px-2.5 py-2 align-top">
+                                                <input type="text" :name="'items[' + idx + '][unit]'" x-model="item.unit" required
+                                                    class="w-full input-commerce text-xs py-1.5" placeholder="unit">
+                                            </td>
+                                            <td class="px-2.5 py-2 align-top">
+                                                <input type="number" :name="'items[' + idx + '][unit_price]'" x-model="item.unit_price" required min="0" step="1"
+                                                    class="w-full input-commerce text-xs py-1.5 text-right font-mono" placeholder="0">
+                                            </td>
+                                            <td class="px-2.5 py-2 align-middle text-right font-mono font-bold text-[#050A1E] whitespace-nowrap" x-text="formatRp(itemSubtotal(item))"></td>
+                                            <td class="px-2.5 py-2 align-middle text-center">
+                                                <button type="button" @click="removeRabItem(idx)" :disabled="rabItems.length <= 1"
+                                                    class="inline-flex items-center justify-center w-11 h-11 sm:w-8 sm:h-8 rounded-lg text-rose-600 hover:bg-rose-50 disabled:opacity-30 disabled:cursor-not-allowed transition"
+                                                    title="Hapus Baris" aria-label="Hapus Baris">
+                                                    <span aria-hidden="true">&times;</span>
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                                <tfoot class="bg-slate-50 border-t border-slate-200">
+                                    <tr>
+                                        <td colspan="5" class="px-3 py-2.5 text-right font-head font-bold text-xs uppercase text-slate-600">
+                                            Total Pengajuan Top-Up
+                                        </td>
+                                        <td class="px-3 py-2.5 text-right font-mono font-bold text-sm text-[#FF3C00] whitespace-nowrap" x-text="formatRp(totalRab)"></td>
+                                        <td></td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    </div>
                 </div>
+
                 <div>
                     <label class="block text-xs font-bold text-retail-ink uppercase mb-1">Alasan Kebutuhan Dana <span class="text-rose-500">*</span></label>
-                    <textarea name="reason" rows="3" required minlength="10" class="w-full input-commerce" placeholder="Jelaskan rincian kebutuhan mendesak di lapangan..."></textarea>
+                    <textarea name="reason" rows="2" required class="w-full input-commerce" placeholder="Jelaskan rincian kebutuhan mendesak di lapangan..."></textarea>
                 </div>
                 <div class="flex justify-end space-x-2 pt-2 border-t border-slate-100">
                     <button type="button" @click="showTopupModal = false" class="btn-secondary py-1.5 px-3 text-xs">Batal</button>
@@ -1734,6 +1989,8 @@
 
     <!-- Modal 9: Verify Expense (Finance / Direktur) -->
     <div x-show="showVerifyModal" x-cloak 
+        @keydown.escape.window="showVerifyModal = false"
+        role="dialog" aria-modal="true"
         x-transition:enter="transition ease-out duration-200"
         x-transition:enter-start="opacity-0"
         x-transition:enter-end="opacity-100"
@@ -1748,7 +2005,7 @@
             x-transition:leave="transition ease-in duration-150 transform"
             x-transition:leave-start="opacity-100 scale-100 translate-y-0"
             x-transition:leave-end="opacity-0 scale-95 translate-y-2"
-            class="card-commerce max-w-md w-full p-6 shadow-2xl">
+            class="card-commerce max-w-md w-full p-4 sm:p-6 max-h-[90dvh] overflow-y-auto shadow-lg">
             <h3 class="text-base font-bold text-retail-ink mb-1">Verifikasi Struk Pengeluaran</h3>
             <p class="text-xs text-slate-500 mb-4" x-text="verifyExpenseDesc"></p>
 
@@ -1757,9 +2014,9 @@
                 <div>
                     <label class="block text-xs font-bold text-retail-ink uppercase mb-1">Hasil Verifikasi <span class="text-rose-500">*</span></label>
                     <select name="status" x-model="verifyStatus" required class="w-full input-commerce font-bold text-xs">
-                        <option value="VALID">VALID (Struk Sah & Diakui)</option>
-                        <option value="NEEDS_REVISION">PERLU PERBAIKAN (Kembalikan ke Karyawan)</option>
-                        <option value="REJECTED">DITOLAK (Kembalikan Saldo & Jadi Hutang Karyawan)</option>
+                        <option value="VALID">Valid (Struk Sah &amp; Diakui)</option>
+                        <option value="NEEDS_REVISION">Perlu Perbaikan (Kembalikan ke Karyawan)</option>
+                        <option value="REJECTED">Ditolak (Kembalikan Saldo &amp; Jadi Hutang Karyawan)</option>
                     </select>
                 </div>
                 <div>
@@ -1776,6 +2033,8 @@
 
     <!-- Modal 10: Void Expense (Finance) -->
     <div x-show="showVoidModal" x-cloak 
+        @keydown.escape.window="showVoidModal = false"
+        role="dialog" aria-modal="true"
         x-transition:enter="transition ease-out duration-200"
         x-transition:enter-start="opacity-0"
         x-transition:enter-end="opacity-100"
@@ -1790,7 +2049,7 @@
             x-transition:leave="transition ease-in duration-150 transform"
             x-transition:leave-start="opacity-100 scale-100 translate-y-0"
             x-transition:leave-end="opacity-0 scale-95 translate-y-2"
-            class="card-commerce max-w-md w-full p-6 shadow-2xl">
+            class="card-commerce max-w-md w-full p-4 sm:p-6 max-h-[90dvh] overflow-y-auto shadow-lg">
             <h3 class="text-base font-bold text-rose-700 mb-1">VOID Transaksi Pengeluaran</h3>
             <p class="text-xs text-slate-500 mb-4" x-text="voidExpenseDesc"></p>
 
@@ -1810,6 +2069,8 @@
 
     <!-- Modal 11: Tolak Pengajuan Top-Up (Atasan / Finance / Direktur) -->
     <div x-show="showTopupRejectModal" x-cloak 
+        @keydown.escape.window="showTopupRejectModal = false"
+        role="dialog" aria-modal="true"
         x-transition:enter="transition ease-out duration-200"
         x-transition:enter-start="opacity-0"
         x-transition:enter-end="opacity-100"
@@ -1824,7 +2085,7 @@
             x-transition:leave="transition ease-in duration-150 transform"
             x-transition:leave-start="opacity-100 scale-100 translate-y-0"
             x-transition:leave-end="opacity-0 scale-95 translate-y-2"
-            class="card-commerce max-w-md w-full p-6 shadow-2xl">
+            class="card-commerce max-w-md w-full p-4 sm:p-6 max-h-[90dvh] overflow-y-auto shadow-lg">
             <h3 class="text-base font-bold text-rose-700 mb-1">Tolak Pengajuan Top-Up</h3>
             <p class="text-xs text-slate-500 mb-4" x-text="'Top-Up Sebesar ' + topupRejectAmount"></p>
 
@@ -1844,6 +2105,8 @@
 
     <!-- Modal 12: Soft Delete Cash Advance -->
     <div x-show="showDeleteCaModal" x-cloak
+        @keydown.escape.window="showDeleteCaModal = false"
+        role="dialog" aria-modal="true"
         x-transition:enter="transition ease-out duration-200"
         x-transition:enter-start="opacity-0"
         x-transition:enter-end="opacity-100"
@@ -1858,11 +2121,11 @@
             x-transition:leave="transition ease-in duration-150 transform"
             x-transition:leave-start="opacity-100 scale-100 translate-y-0"
             x-transition:leave-end="opacity-0 scale-95 translate-y-2"
-            class="card-commerce max-w-md w-full p-6 shadow-2xl">
+            class="card-commerce max-w-md w-full p-4 sm:p-6 max-h-[90dvh] overflow-y-auto shadow-lg">
             <h3 class="text-base font-bold text-rose-700 mb-1">Hapus Cash Advance</h3>
-            <p class="text-xs font-mono text-slate-600 mb-2">{{ $cashAdvance->ca_number }} &mdash; {{ $cashAdvance->project_name }}</p>
+            <p class="text-xs font-mono text-slate-600 mb-2">{{ $cashAdvance->ca_number }} - {{ $cashAdvance->project_name }}</p>
             <p class="text-xs text-slate-500 mb-4 leading-relaxed">
-                Data ini akan dipindahkan ke Arsip, bukan dihapus permanen. Jika diperlukan, data dapat dipulihkan dari menu Arsip.
+                Dipindahkan ke Arsip.
             </p>
 
             <form action="{{ route('cash-advances.destroy', $cashAdvance) }}" method="POST" class="space-y-4">
@@ -1870,7 +2133,7 @@
                 @method('DELETE')
                 <div>
                     <label class="block text-xs font-bold text-slate-800 uppercase mb-1">Alasan Penghapusan <span class="text-rose-500">*</span></label>
-                    <textarea name="delete_reason" rows="3" required minlength="5" class="w-full input-commerce text-xs" placeholder="Jelaskan alasan penghapusan dokumen CA ini (minimal 5 karakter)..."></textarea>
+                    <textarea name="delete_reason" rows="3" required class="w-full input-commerce text-xs" placeholder="Jelaskan alasan penghapusan dokumen CA ini..."></textarea>
                 </div>
                 <div class="flex justify-end space-x-2 pt-2 border-t border-slate-100">
                     <button type="button" @click="showDeleteCaModal = false" class="btn-secondary py-1.5 px-3 text-xs">Batal</button>
@@ -1882,6 +2145,8 @@
 
     <!-- Modal 13: Soft Delete Expense -->
     <div x-show="showDeleteExpenseModal" x-cloak
+        @keydown.escape.window="showDeleteExpenseModal = false"
+        role="dialog" aria-modal="true"
         x-transition:enter="transition ease-out duration-200"
         x-transition:enter-start="opacity-0"
         x-transition:enter-end="opacity-100"
@@ -1896,11 +2161,11 @@
             x-transition:leave="transition ease-in duration-150 transform"
             x-transition:leave-start="opacity-100 scale-100 translate-y-0"
             x-transition:leave-end="opacity-0 scale-95 translate-y-2"
-            class="card-commerce max-w-md w-full p-6 shadow-2xl">
+            class="card-commerce max-w-md w-full p-4 sm:p-6 max-h-[90dvh] overflow-y-auto shadow-lg">
             <h3 class="text-base font-bold text-rose-700 mb-1">Hapus Transaksi Pengeluaran</h3>
             <p class="text-xs text-slate-600 font-semibold mb-2" x-text="deleteExpenseDesc"></p>
             <p class="text-xs text-slate-500 mb-4 leading-relaxed">
-                Data ini akan dipindahkan ke Arsip, bukan dihapus permanen, dan saldo kas akan disesuaikan otomatis. Jika diperlukan, data dapat dipulihkan dari menu Arsip.
+                Dipindahkan ke Arsip dan saldo kas disesuaikan otomatis.
             </p>
 
             <form :action="'/expenses/' + deleteExpenseId" method="POST" class="space-y-4">
@@ -1908,7 +2173,7 @@
                 @method('DELETE')
                 <div>
                     <label class="block text-xs font-bold text-slate-800 uppercase mb-1">Alasan Penghapusan <span class="text-rose-500">*</span></label>
-                    <textarea name="delete_reason" rows="3" required minlength="5" class="w-full input-commerce text-xs" placeholder="Jelaskan alasan penghapusan transaksi (minimal 5 karakter)..."></textarea>
+                    <textarea name="delete_reason" rows="3" required class="w-full input-commerce text-xs" placeholder="Jelaskan alasan penghapusan transaksi..."></textarea>
                 </div>
                 <div class="flex justify-end space-x-2 pt-2 border-t border-slate-100">
                     <button type="button" @click="showDeleteExpenseModal = false" class="btn-secondary py-1.5 px-3 text-xs">Batal</button>
@@ -1920,6 +2185,8 @@
 
     <!-- Modal 14: Soft Delete Top-Up -->
     <div x-show="showDeleteTopupModal" x-cloak
+        @keydown.escape.window="showDeleteTopupModal = false"
+        role="dialog" aria-modal="true"
         x-transition:enter="transition ease-out duration-200"
         x-transition:enter-start="opacity-0"
         x-transition:enter-end="opacity-100"
@@ -1934,11 +2201,11 @@
             x-transition:leave="transition ease-in duration-150 transform"
             x-transition:leave-start="opacity-100 scale-100 translate-y-0"
             x-transition:leave-end="opacity-0 scale-95 translate-y-2"
-            class="card-commerce max-w-md w-full p-6 shadow-2xl">
+            class="card-commerce max-w-md w-full p-4 sm:p-6 max-h-[90dvh] overflow-y-auto shadow-lg">
             <h3 class="text-base font-bold text-rose-700 mb-1">Hapus Pengajuan Top-Up</h3>
             <p class="text-xs font-mono text-slate-600 mb-2" x-text="'Top-Up Sebesar Rp ' + deleteTopupAmount"></p>
             <p class="text-xs text-slate-500 mb-4 leading-relaxed">
-                Data ini akan dipindahkan ke Arsip, bukan dihapus permanen. Jika diperlukan, data dapat dipulihkan dari menu Arsip.
+                Dipindahkan ke Arsip.
             </p>
 
             <form :action="'/top-ups/' + deleteTopupId" method="POST" class="space-y-4">
@@ -1946,7 +2213,7 @@
                 @method('DELETE')
                 <div>
                     <label class="block text-xs font-bold text-slate-800 uppercase mb-1">Alasan Penghapusan <span class="text-rose-500">*</span></label>
-                    <textarea name="delete_reason" rows="3" required minlength="5" class="w-full input-commerce text-xs" placeholder="Jelaskan alasan penghapusan pengajuan Top-Up (minimal 5 karakter)..."></textarea>
+                    <textarea name="delete_reason" rows="3" required class="w-full input-commerce text-xs" placeholder="Jelaskan alasan penghapusan pengajuan Top-Up..."></textarea>
                 </div>
                 <div class="flex justify-end space-x-2 pt-2 border-t border-slate-100">
                     <button type="button" @click="showDeleteTopupModal = false" class="btn-secondary py-1.5 px-3 text-xs">Batal</button>

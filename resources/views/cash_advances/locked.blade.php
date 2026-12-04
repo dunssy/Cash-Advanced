@@ -5,7 +5,7 @@
 
 @section('content')
 <div class="max-w-2xl mx-auto py-8">
-    <div class="card-commerce text-center p-7 sm:p-9">
+    <div class="card-commerce text-center p-4 sm:p-7 lg:p-9">
         <!-- Lock Icon -->
         <div class="w-16 h-16 mx-auto rounded-full bg-orange-50 border border-[#FF3C00]/30 flex items-center justify-center text-[#FF3C00] mb-5 shadow-sm">
             <i data-lucide="lock" class="w-8 h-8"></i>
@@ -13,7 +13,7 @@
 
         <h1 class="text-xl sm:text-2xl font-head font-bold text-[#050A1E] tracking-tight">Belum Bisa Mengajukan Cash Advance Baru</h1>
         <p class="text-bodygrey text-xs sm:text-sm mt-2 max-w-lg mx-auto leading-relaxed">
-            Anda belum bisa mengajukan Cash Advance baru. Selesaikan Cash Advance sebelumnya sampai berstatus <strong>Selesai</strong>, lalu ajukan kembali.
+            Selesaikan CA aktif di bawah ini sebelum mengajukan CA baru.
         </p>
 
         @if($lockingCA)
@@ -42,7 +42,7 @@
                     <p class="text-xs text-bodygrey mt-1 leading-relaxed">{{ $lockingCA->purpose }}</p>
                 </div>
 
-                <div class="grid grid-cols-2 gap-3 text-xs pt-2.5 border-t border-cardborder">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs pt-2.5 border-t border-cardborder">
                     <div>
                         <span class="text-bodygrey block text-xs font-head font-bold uppercase">Sisa Saldo Kas:</span>
                         <span class="font-head font-bold text-[#050A1E] text-sm">Rp {{ number_format($lockingCA->current_balance, 0, ',', '.') }}</span>
@@ -61,7 +61,7 @@
             @if($lockingCA)
                 <a href="{{ route('cash-advances.show', $lockingCA) }}" class="btn-primary w-full sm:w-auto">
                     <i data-lucide="eye" class="w-4 h-4"></i>
-                    <span>Buka & Tuntaskan CA Ini</span>
+                    <span>Buka CA Ini</span>
                 </a>
             @endif
 
@@ -72,8 +72,8 @@
         </div>
 
         <!-- Direktur override notice -->
-        <div class="mt-6 pt-5 border-t border-slate-100 text-xs text-slate-400 max-w-md mx-auto leading-relaxed">
-            <span class="font-bold text-slate-600">Catatan Pengecualian:</span> Izin pengajuan baru sebelum proyek lama selesai hanya dapat diberikan oleh <strong>Direktur</strong> untuk kondisi darurat dengan alasan tertulis.
+        <div class="mt-6 pt-5 border-t border-slate-100 text-xs text-slate-600 max-w-md mx-auto leading-relaxed">
+            Pengecualian darurat hanya dapat dibuka oleh <strong>Direktur</strong>.
         </div>
     </div>
 </div>

@@ -7,6 +7,12 @@
 .phpunit.result.cache
 /.codex
 /.cursor/
+/.agents
+/.claude
+/.mcp.json
+/anti-slop
+/boost.json
+/storage/app/public/avatars/*.jpg
 /.idea
 /.nova
 /.phpunit.cache
@@ -21,6 +27,8 @@
 /storage/*.key
 /storage/pail
 /vendor
+/wa-bot/node_modules
+/wa-bot/auth_info
 _ide_helper.php
 Homestead.json
 Homestead.yaml
