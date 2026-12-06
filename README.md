@@ -98,13 +98,7 @@ FILESYSTEM_DISK=local
 
 #### d. Google OAuth / SSO (Opsional)
 
-Jika ingin mengaktifkan tombol **Masuk dengan Google**, isi kredensial dari Google Cloud Console pada `.env` (atau langsung melalui menu **Pengaturan Global** di aplikasi):
-
-```env
-GOOGLE_CLIENT_ID=your-google-client-id.apps.googleusercontent.com
-GOOGLE_CLIENT_SECRET=your-google-client-secret
-GOOGLE_REDIRECT_URI="${APP_URL}/auth/google/callback"
-```
+Jika ingin mengaktifkan tombol **Masuk dengan Google**, lengkapi variabel `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, dan `GOOGLE_REDIRECT_URI` pada berkas `.env` lokal Anda (jangan pernah menyimpan kredensial asli di repositori).
 
 > Catatan: Hanya pengguna yang email-nya sudah terdaftar dan berstatus **Aktif** di database yang diizinkan masuk via Google OAuth.
 
@@ -155,19 +149,11 @@ npm run build
 
 ## Pengaturan Global & Integrasi
 
-Parameter operasional aplikasi dapat dikonfigurasi melalui menu **Pengaturan Global** pada panel administrasi tanpa mengubah kode:
+Parameter operasional aplikasi dapat dikonfigurasi melalui menu **Pengaturan Global** pada panel administrasi tanpa mengubah kode, meliputi:
 
-- **Kebijakan Cash Advance & Top-Up**:
-  - `max_ca_duration_days` (default `60` hari)
-  - `topup_nominal_threshold` (default `5000000`)
-  - `topup_percent_threshold` (default `50`%)
-  - `topup_max_times_before_direktur` (default `2` kali)
-  - `low_balance_warning_percent` (default `20`%)
-  - `settlement_deadline_days` (default `3` hari kerja)
-  - `late_expense_threshold_days` (default `1` hari)
-- **Rekening Refund Perusahaan**: `company_bank_name`, `company_bank_account`, `company_bank_holder` (ditampilkan saat status `NEED_SETTLEMENT`).
-- **Google OAuth**: `google_oauth_enabled`, `google_oauth_client_id`, `google_oauth_client_secret`, `google_oauth_redirect_uri` (opsional menimpa `.env`).
-- **Bot WhatsApp Lokal**: `whatsapp_enabled`, `whatsapp_api_url` (default `http://127.0.0.1:3001/send`), `whatsapp_api_token` (dikirim via header `x-api-token` dengan metode fail-open jika bot lokal tidak aktif).
+- **Kebijakan Cash Advance & Top-Up**: batas durasi CA, ambang batas persetujuan Top-Up, peringatan saldo menipis, serta tenggat *settlement* dan pencatatan struk.
+- **Rekening Refund Perusahaan**: informasi bank resmi perusahaan yang ditampilkan saat status `NEED_SETTLEMENT`.
+- **Integrasi Autentikasi & Notifikasi**: aktivasi dan konfigurasi layanan SSO (Google OAuth) serta layanan notifikasi internal (WhatsApp) melalui variabel lingkungan (`.env`) atau pengaturan panel admin.
 
 ---
 
