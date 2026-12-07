@@ -170,6 +170,53 @@ Parameter operasional aplikasi dapat dikonfigurasi melalui menu **Pengaturan Glo
 
 ---
 
+## Tampilan Antarmuka
+
+Berikut adalah tampilan antarmuka aplikasi berdasarkan peran pengguna dan fitur utamanya:
+
+### 1. Halaman Login (`Masuk ke Akun`)
+![Halaman Login Sistem Cash Advance](public/assets/images/screenshots/01-halaman-login.png)
+
+- Menyediakan autentikasi menggunakan **Email Kantor** (`nama@technodrives.co.id`) dan **Password** dengan opsi **Ingat saya**.
+- Dilengkapi tombol **Masuk dengan Google** untuk autentikasi SSO berbasis Google OAuth bagi pengguna aktif yang emailnya telah terdaftar di sistem.
+- Menampilkan catatan bantuan akses akun untuk menghubungi Administrator IT.
+
+### 2. Dashboard Karyawan
+![Dashboard Karyawan](public/assets/images/screenshots/02-dashboard-karyawan.png)
+
+- Menampilkan ringkasan status pengajuan aktif karyawan; jika belum ada CA aktif, tersedia tombol pintasan **Ajukan CA Baru**.
+- Menyediakan menu navigasi samping untuk peran Karyawan: **Dashboard**, **CA Saya**, **Ajukan CA Baru**, **Draft CA**, dan **Laporan**.
+- Menampilkan tabel **CA Terbaru** berisi kolom `NO. CA`, `PROYEK & KEPERLUAN`, `SISA SALDO`, `STATUS`, dan `AKSI`, beserta tombol **Lihat Semua**.
+
+### 3. Form Pengajuan Cash Advance
+![Form Pengajuan Cash Advance](public/assets/images/screenshots/03-form-pengajuan-ca.png)
+
+- Nomor pengajuan CA dibuat otomatis (contoh: `CA-202612-0001`).
+- Pemohon memilih **Kategori Pengajuan CA** berdasarkan kode warna:
+  - **Hijau — Kebutuhan Operasional Kantor**: ATK, utilitas, konsumsi rapat, & keperluan kantor.
+  - **Merah — Kebutuhan Lapangan**: Instalasi, komisioning, survey, & akomodasi tim site.
+  - **Kuning — Kebutuhan Support & Jasa**: Sewa jasa tukang, jasa las, teknisi pendukung, & perbaikan.
+- Memuat isian **Nama Proyek**, **Tujuan Proyek**, **Atasan Penyetuju** yang terisi otomatis sesuai struktur divisi, serta **Tanggal Proyek Dimulai** dan **Target Tanggal Proyek Selesai** dengan perhitungan durasi proyek otomatis.
+
+### 4. Dashboard Atasan (Supervisor)
+![Dashboard Atasan](public/assets/images/screenshots/04-dashboard-atasan.png)
+
+- Menampilkan bagian **Antrean Operasional** berisi kartu ringkasan jumlah **Approval CA** dan **Top-Up Menunggu** yang perlu ditinjau.
+- Menyediakan menu navigasi tambahan khusus Atasan/Supervisor, yaitu **Daftar CA**, **Laporan Manajemen**, dan **Kelola Tag Divisi**.
+- Tabel **CA Terbaru** menampilkan kolom `PEMOHON` selain `NO. CA`, `PROYEK & KEPERLUAN`, `SISA SALDO`, `STATUS`, dan `AKSI`.
+
+### 5. Pengaturan Batasan Sistem (Super Admin)
+![Pengaturan Batasan Sistem](public/assets/images/screenshots/05-pengaturan-global-admin.png)
+
+- Halaman **Pengaturan Global** pada menu **Administrasi IT** yang hanya dapat diakses oleh **Super Admin** (bersama menu **Audit Trail**, **Arsip Data**, dan **Kelola User**).
+- Mengatur parameter kebijakan operasional sistem secara terpusat:
+  - **Durasi Maksimal Cash Advance (Hari)**: batas hari maksimal penggunaan dana CA sejak tanggal pencairan sebelum berstatus *overdue*.
+  - **Ambang Nominal Top-Up Tanpa Direktur (Rp)**: batas nominal maksimal Top-Up sebelum wajib persetujuan Direktur.
+  - **Ambang Persentase Top-Up (%)**: batas persentase akumulasi Top-Up terhadap nilai awal CA sebelum wajib persetujuan Direktur.
+  - **Maksimal Frekuensi Top-Up Tanpa Direktur**: batas jumlah pengajuan Top-Up dalam 1 CA sebelum wajib persetujuan Direktur.
+
+---
+
 ## Perintah Pemeliharaan Berguna
 
 ```bash
@@ -181,3 +228,16 @@ php artisan view:cache
 # Format kode PHP sesuai standar Laravel Pint
 ./vendor/bin/pint
 ```
+
+---
+
+## Lisensi
+
+Proyek ini menggunakan **MIT License** — lihat berkas [LICENSE](LICENSE) untuk detail selengkapnya.
+
+**Pemegang Hak Cipta:** PT Technodrives Indonesia (`technodrives.co.id`)
+- **Bidang Usaha:** Kontraktor Konstruksi (Instalasi Mekanikal & Elektrikal, Sistem Kontrol, dan Instrumentasi)
+- **Kantor Pusat:** The Bellagio Residence, Unit OL 3–28A, Kawasan Mega Kuningan Barat Kav. E4.3, Kuningan Timur, Setiabudi, Jakarta Selatan 12950
+- **Kantor Operasional:** Jl. Pisok XIX Blok EB 15A No. 31, Bintaro Jaya Sektor 5, Pondok Ranji, Ciputat Timur, Tangerang Selatan, Banten 15412
+- **Telepon:** (021) 7364033
+
